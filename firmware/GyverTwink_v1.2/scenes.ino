@@ -36,7 +36,7 @@ static bool sceneExtraHeader(File& f, SceneExtraHeader& h, uint16_t& n) {
   if (h.magic[0] != 'G' || h.magic[1] != 'X' || h.version != SCENE_X_VERSION) return false;
   n = (h.flags & SCENE_X_MAP) ? h.n : 0;
   if ((h.flags & SCENE_X_MAP) && (n < 1 || n > LED_MAX)) return false;
-  size_t want = sizeof(h) + ((h.flags & SCENE_X_CUSTOM) ? sizeof(customFx) : 0) + ((h.flags & SCENE_X_EVENING) ? sizeof(evening) : 0) + ((h.flags & SCENE_X_STYLES) ? sizeof(styles) : 0) + h.fireSize + (n ? sizeof(MM) + 2 * (size_t)n : 0);
+  size_t want = sizeof(h) + ((h.flags & SCENE_X_LIGHT) ? sizeof(lighting) : 0) + ((h.flags & SCENE_X_CUSTOM) ? sizeof(customFx) : 0) + ((h.flags & SCENE_X_EVENING) ? sizeof(evening) : 0) + ((h.flags & SCENE_X_STYLES) ? sizeof(styles) : 0) + h.fireSize + (n ? sizeof(MM) + 2 * (size_t)n : 0);
   return f.size() == want;
 }
 
@@ -186,13 +186,14 @@ static_assert(sizeof(SceneWindow) == 52, "формат расширения сц
 static bool sceneExtraWriteTmp(byte slot, bool withMap) {
   char tmp[14];
   sceneExtraPath(slot, tmp, "tmp");
-  SceneExtraHeader h = {{'G', 'X'}, SCENE_X_VERSION, (byte)(SCENE_X_CUSTOM | SCENE_X_EVENING | SCENE_X_STYLES | (withMap ? SCENE_X_MAP : 0)), (byte)sizeof(SceneWindow), 0, (uint16_t)(withMap ? cfg.ledAm : 0), 0};
+  SceneExtraHeader h = {{'G', 'X'}, SCENE_X_VERSION, (byte)(SCENE_X_LIGHT | SCENE_X_CUSTOM | SCENE_X_EVENING | SCENE_X_STYLES | (withMap ? SCENE_X_MAP : 0)), (byte)sizeof(SceneWindow), 0, (uint16_t)(withMap ? cfg.ledAm : 0), 0};
   uint16_t a = 1, b = 0;
   SceneWindow extra = {fire2, windowFx, curEff};
   fletcherAdd(a, b, (const byte*)&extra, sizeof(extra));
   fletcherAdd(a, b, (const byte*)styles, sizeof(styles));
   fletcherAdd(a, b, (const byte*)&evening, sizeof(evening));
   fletcherAdd(a, b, (const byte*)&customFx, sizeof(customFx));
+  fletcherAdd(a, b, (const byte*)&lighting, sizeof(lighting));
   if (withMap) {
     fletcherAdd(a, b, (const byte*)&mm, sizeof(MM));
     fletcherAdd(a, b, (const byte*)xy, 2 * (size_t)cfg.ledAm);
@@ -204,6 +205,7 @@ static bool sceneExtraWriteTmp(byte slot, bool withMap) {
   if (ok) ok = f.write((const uint8_t*)styles, sizeof(styles)) == sizeof(styles);
   if (ok) ok = f.write((const uint8_t*)&evening, sizeof(evening)) == sizeof(evening);
   if (ok) ok = f.write((const uint8_t*)&customFx, sizeof(customFx)) == sizeof(customFx);
+  if (ok) ok = f.write((const uint8_t*)&lighting, sizeof(lighting)) == sizeof(lighting);
   if (ok && withMap) {
     ok = f.write((const uint8_t*)&mm, sizeof(MM)) == sizeof(MM) && f.write((const uint8_t*)xy, 2 * (size_t)cfg.ledAm) == 2 * (size_t)cfg.ledAm;
   }
@@ -296,6 +298,10 @@ static void sceneExtraApply(byte slot) {
   if (h.flags & SCENE_X_CUSTOM) {
     if (f.read((uint8_t*)&customFx, sizeof(customFx)) != sizeof(customFx)) return;
     EEcustom.update();
+  }
+  if (h.flags & SCENE_X_LIGHT) {
+    if (f.read((uint8_t*)&lighting, sizeof(lighting)) != sizeof(lighting)) return;
+    EElight.update();
   }
   if (n) {
     MM skip;

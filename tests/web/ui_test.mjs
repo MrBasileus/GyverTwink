@@ -255,13 +255,24 @@ try {
   console.log('вкладка «Эффекты»');
   await page.click('[data-tab=effects]');
   check(await page.isVisible('#effList'), 'вкладка открылась');
-  check((await page.$$('#effList button')).length === 50, '50 эффектов с палитрами');
+  check((await page.$$('#effList button')).length === 54, '54 режима');
   check(await page.isHidden('#effEditor'), 'редактор скрыт, пока эффект не выбран');
   const favCount = () => page.locator('#effList button.fav').count();
   check(await favCount()===29 && await fitsScreen(), 'исходное избранное и ширина экрана');
   await page.locator('#effList summary').first().click();
   await page.locator('#tab-effects .card').first().screenshot({path:'/tmp/gt19-favorites.png'});
   await page.locator('#effList summary').first().click();
+  const lighting = page.locator('#effList summary').nth(2);
+  await lighting.click();
+  for (let n=50;n<=53;n++) {
+    await page.click('#eff-'+n);
+    check(await stateIs('curEff',n) && await until(async()=>await page.isHidden('#styleBox') && await page.isHidden('#effSpeed') && (await page.textContent('#effName')).startsWith(n+'.')), 'освещение '+n);
+  }
+  await page.locator('#toast').waitFor({state:'hidden'});
+  await page.locator('#effEditor').screenshot({path:'/tmp/gt-light-editor.png'});
+  await page.locator('#tab-effects .card').first().scrollIntoViewIfNeeded();
+  await page.screenshot({path:'/tmp/gt-light.png'});
+  await lighting.click();
   for (let n=48;n<=49;n++) {
     const group = page.locator('#effList summary').nth(n-48);
     await group.click();
@@ -273,10 +284,10 @@ try {
   }
   page.once('dialog',d=>d.accept());
   await page.click('#favAll');
-  check(await until(async()=>await favCount()===50 && await page.isChecked('#effFav')), 'все варианты в избранном');
+  check(await until(async()=>await favCount()===54 && await page.isChecked('#effFav')), 'все варианты в избранном');
   page.once('dialog',d=>d.dismiss());
   await page.click('#favClear');
-  check(await favCount()===50,'отмена очистки');
+  check(await favCount()===54,'отмена очистки');
   page.once('dialog',d=>d.accept());
   await page.click('#favClear');
   check(await until(async()=>await favCount()===0 && !await page.isChecked('#effFav')), 'очистка избранного');

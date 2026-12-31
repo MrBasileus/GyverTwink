@@ -41,6 +41,8 @@ EveningSettings evening;
 EEManager EEevening(evening);
 CustomSettings customFx;
 EEManager EEcustom(customFx);
+LightSettings lighting;
+EEManager EElight(lighting);
 FxStyle styles[EVENING_FIRST];
 EEManager EEstyles(styles);
 ColorOrder colorOrder;

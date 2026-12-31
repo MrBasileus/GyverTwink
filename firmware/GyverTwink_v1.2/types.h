@@ -19,7 +19,8 @@
 #define EVENING_FIRST (WINDOW_FIRST + WINDOW_COUNT)
 #define EVENING_COUNT 10
 #define CUSTOM_FIRST (EVENING_FIRST + EVENING_COUNT)
-#define EFFECT_COUNT (CUSTOM_FIRST + 2)
+#define LIGHT_FIRST (CUSTOM_FIRST + 2)
+#define EFFECT_COUNT (LIGHT_FIRST + 4)
 inline bool isGradient(byte n) { return n < ACTIVE_PALETTES || n == CUSTOM_FIRST; }
 
 struct Cfg {
@@ -126,6 +127,15 @@ struct CustomSettings {
 };
 static_assert(sizeof(CustomSettings) == 64, "формат пользовательских вариантов");
 extern CustomSettings customFx;
+#define SCENE_X_LIGHT 16
+struct LightSettings {
+  Effects fx[4];
+  LightSettings() {
+    for (auto& e : fx) { e.fav = false; e.scale = 255; e.speed = 0; }
+  }
+};
+static_assert(sizeof(LightSettings) == 12, "формат освещения");
+extern LightSettings lighting;
 #define SCENE_X_CUSTOM 8
 inline FxStyle& styleAt(byte n) {
   if (n >= CUSTOM_FIRST) return customFx.colors[n-CUSTOM_FIRST];
@@ -136,7 +146,8 @@ inline FxStyle& styleAt(byte n) {
 
 // настройки эффекта по общему номеру 0..EFFECT_COUNT-1
 inline Effects& effAt(byte n) {
-  if (n >= CUSTOM_FIRST && n < EFFECT_COUNT) return customFx.fx[n-CUSTOM_FIRST];
+  if (n >= LIGHT_FIRST && n < EFFECT_COUNT) return lighting.fx[n-LIGHT_FIRST];
+  if (n >= CUSTOM_FIRST && n < LIGHT_FIRST) return customFx.fx[n-CUSTOM_FIRST];
   if (n >= EVENING_FIRST && n < CUSTOM_FIRST) return evening.fx[n - EVENING_FIRST];
   if (n >= WINDOW_FIRST && n < EVENING_FIRST) return windowFx.fx[n - WINDOW_FIRST];
   if (n >= FIRE2_EFF) return fire2.e;

@@ -32,7 +32,7 @@
 #define LED_MAX 1000    // макс. светодиодов (не меньше XY_BASE, см. types.h)
 #define EEPROM_SIZE 3840   // размер EEPROM (ограничение ESP8266 - 4096); хватает ли его блокам, проверяет static_assert ниже
 
-#define FW_VERSION "1.10-precise"   // версия прошивки (показывается в веб-интерфейсе)
+#define FW_VERSION "1.11-light"   // версия прошивки (показывается в веб-интерфейсе)
 
 // ограничение тока ленты: яркость автоматически снижается, чтобы не перегрузить блок питания
 #define POWER_LIMIT_MA 0  // лимит по умолчанию в мА, 0 - выключен (меняется из приложения/по UDP)
@@ -110,14 +110,16 @@ EveningSettings evening;
 EEManager EEevening(evening);
 CustomSettings customFx;
 EEManager EEcustom(customFx);
+LightSettings lighting;
+EEManager EElight(lighting);
 FxStyle styles[EVENING_FIRST];
 EEManager EEstyles(styles);
 EEManager EEfire2(fire2);
 
-// все блоки EEPROM (16 штук, у каждого ещё байт-ключ) должны помещаться в EEPROM_SIZE; XY_BASE и LED_MAX связаны блоком координат
+// все блоки EEPROM (17 штук, у каждого ещё байт-ключ) должны помещаться в EEPROM_SIZE; XY_BASE и LED_MAX связаны блоком координат
 static_assert(LED_MAX >= XY_BASE, "LED_MAX не может быть меньше XY_BASE");
 static_assert(sizeof(PortalCfg) + sizeof(Cfg) + sizeof(effs) + sizeof(MM) + sizeof(byte[XY_BASE][2]) + sizeof(Pwr) + sizeof(effsX) + sizeof(Sched) +
-                  sizeof(Guard) + sizeof(Fire2) + sizeof(byte[LED_MAX - XY_BASE][2]) + sizeof(ColorOrder) + sizeof(WindowSettings) + sizeof(styles) + sizeof(evening) + sizeof(customFx) + 16 <= EEPROM_SIZE,
+                  sizeof(Guard) + sizeof(Fire2) + sizeof(byte[LED_MAX - XY_BASE][2]) + sizeof(ColorOrder) + sizeof(WindowSettings) + sizeof(styles) + sizeof(evening) + sizeof(customFx) + sizeof(lighting) + 17 <= EEPROM_SIZE,
               "блоки EEPROM не помещаются в EEPROM_SIZE");
 
 // порядок цветов ленты (colorder.ino): тоже отдельный блок в конце
@@ -183,6 +185,7 @@ void setup() {
   EEstyles.begin(EEwindow.nextAddr(), 'P');
   EEevening.begin(EEstyles.nextAddr(), 'E');
   EEcustom.begin(EEevening.nextAddr(), 'C');
+  EElight.begin(EEcustom.nextAddr(), 'L');
   guard.token[TOKEN_MAX] = '\0';   // защита от мусора в EEPROM
 
   cfg.ledAm = constrain(cfg.ledAm, 1, LED_MAX);   // защита от мусора в епром
@@ -214,6 +217,7 @@ void loop() {
   EEstyles.tick();
   EEevening.tick();
   EEcustom.tick();
+  EElight.tick();
 
   parsing();  // парсим udp
   webTick();  // веб-интерфейс

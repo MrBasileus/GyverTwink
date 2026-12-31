@@ -160,6 +160,16 @@ void effects() {
     }
 
     byte scale = effAt(thisEffect).scale;
+    if (thisEffect >= LIGHT_FIRST) {
+      // Цвета до общего регулятора яркости и лимита тока. Ночник ограничен и на максимуме.
+      static const CRGB light[] = {CRGB(255,154,70), CRGB(255,222,184), CRGB(188,220,255), CRGB(40,10,1)};
+      const CRGB& c = light[thisEffect-LIGHT_FIRST];
+      CRGB pixel((c.r*scale+127)/255, (c.g*scale+127)/255, (c.b*scale+127)/255);
+      for (int i=0; i<cfg.ledAm; ++i) leds[i] = pixel;
+      fadeCount = 0;
+      ledsShow(limitedBright(cfg.bright));
+      return;
+    }
     byte speed = effAt(thisEffect).speed;
     byte curPal = thisEffect >= CUSTOM_FIRST ? 0 : thisEffect;
     if (curPal >= ACTIVE_PALETTES) curPal -= ACTIVE_PALETTES;

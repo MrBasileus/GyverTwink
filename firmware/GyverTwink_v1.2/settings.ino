@@ -15,6 +15,7 @@ void settingsChanged() {
 // настройки эффекта n изменены: запись нужного блока EEPROM (у новых эффектов он свой, см. effsX)
 void effSave(byte n) {
   if (n < ACTIVE_PALETTES * 2) EEeff.update();
+  else if (n >= LIGHT_FIRST) EElight.update();
   else if (n >= CUSTOM_FIRST) EEcustom.update();
   else if (n >= EVENING_FIRST) EEevening.update();
   else if (n >= WINDOW_FIRST) EEwindow.update();

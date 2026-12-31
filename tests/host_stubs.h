@@ -254,6 +254,7 @@ inline LittleFSClass LittleFS;
 
 // ---- ESP ----
 struct EspClass {
+  uint32_t getChipId() { return 0x123abc; }
   uint32_t getFreeHeap() { return 40000; }
   uint32_t freeSketchSpace = 1019904;   // как у d1_mini с разделом под OTA
   bool restarted = false;
@@ -338,7 +339,13 @@ struct MDNSResponder {
     name = n;
     return true;
   }
-  void addService(const char*, const char*, uint16_t) {}
+  std::string instance;
+  void (*probe)(const char*,bool) = nullptr;
+  void setHostProbeResultCallback(void (*callback)(const char*,bool)) { probe = callback; }
+  void setHostname(const char* n) { name=n; }
+  void addService(const char* label, const char* type, const char* proto, uint16_t port) {
+    instance = std::string(label)+"._"+type+"._"+proto+".local.:"+std::to_string(port);
+  }
   void update() {}
 };
 inline MDNSResponder MDNS;

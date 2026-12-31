@@ -21,6 +21,7 @@ const EFFECT_NAMES = [
   'Синхронизация светлячков',
   'Нейронная сеть',
   'Градиент · Пользовательский', 'Шум · Пользовательский',
+  'Тёплый белый', 'Нейтральный белый', 'Холодный белый', 'Ночник',
 
 ];
 
@@ -430,8 +431,8 @@ function saveStops() {
 }
 
 function fillStyle(e) {
-  $('styleBox').hidden = e.n === 28;
-  if (e.n === 28) return;
+  $('styleBox').hidden = e.n === 28 || e.n >= 50;
+  if (e.n === 28 || e.n >= 50) return;
   const labels = styleLabels(e.n);
   $('param1Label').textContent = e.n === 32 && e.preset ? 'Сдвиг цвета' : labels[0];
   $('param2Label').textContent = labels[1];
@@ -459,7 +460,7 @@ function initStyle() {
     saveStops();
   };
   $('styleReset').onclick = () => resetDefaults('effect', 'Сбросить масштаб, скорость, форму и цвета этого эффекта? Ручные цвета заменятся исходными. Избранное сохранится.');
-  $('resetEffects').onclick = () => resetDefaults('effects', 'Сбросить все 50 эффектов, включая ручные палитры и избранное? Сцены сохранятся.');
+  $('resetEffects').onclick = () => resetDefaults('effects', 'Сбросить все 54 эффекта, включая ручные палитры и избранное? Сцены сохранятся.');
   $('resetSettings').onclick = () => resetDefaults('settings', 'Установить яркость 100 из 255, отключить автосмену, случайный порядок и таймер, вернуть интервалы 1 и 60 минут? Лента, карта и лимит тока сохранятся.');
 }
 
@@ -493,8 +494,11 @@ function postEffect(params) {
 
 function fillEffect(e) {
   fillStyle(e);
+  $('effSpeed').closest('.row').hidden = e.n >= 50;
+  document.querySelector('label[for="effScale"]').textContent = e.n >= 50 ? 'Уровень света' : 'Масштаб';
   $('effName').textContent = e.n + '. ' + EFFECT_NAMES[e.n];
   $('effHint').textContent = EFFECT_HINTS[e.n] || 'Скорость 128 останавливает движение. По разные стороны от центра направление меняется. Цвета и настройки сохраняются отдельно для каждого варианта.';
+  if (e.n >= 50) $('effHint').textContent = (e.n === 53 ? 'Приглушённый янтарный свет. ' : 'Ровный свет без движения. ') + 'Уровень сохраняется для этого режима. Общая яркость и лимит тока действуют дополнительно.';
   $('effFav').checked = !!e.fav;
   $('effScale').value = e.scale;
   syncExact('effScale');
@@ -607,7 +611,7 @@ function initEffects() {
   $('favClear').onclick = () => setFavorites(0);
   initStyle();
   const list = $('effList');
-  const groups = ['Градиент', 'Шум'].map((title) => {
+  const groups = ['Градиент', 'Шум', 'Освещение'].map((title) => {
     const item = document.createElement('li');
     const details = document.createElement('details');
     const summary = document.createElement('summary');
@@ -625,7 +629,9 @@ function initEffects() {
     b.dataset.n = n;
     b.textContent = n + '. ' + name;
     b.addEventListener('click', () => selectEffect(n));
-    if (n >= 48) {
+    if (n >= 50) {
+      groups[2].appendChild(b);
+    } else if (n >= 48) {
       b.textContent = 'Пользовательский';
       groups[n-48].appendChild(b);
     } else if (n < 22) {

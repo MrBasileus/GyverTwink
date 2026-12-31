@@ -71,14 +71,14 @@ static int webArgSigned(const char* name, long lo, long hi, long& v) {
 }
 
 static void webSendState() {
-  char b[320];
+  char b[384];
   char favorites[EFFECT_COUNT+1];
   for (byte n=0; n<EFFECT_COUNT; ++n) favorites[n] = effAt(n).fav ? '1' : '0';
   favorites[EFFECT_COUNT] = 0;
   snprintf(b, sizeof(b),
-           "{\"fw\":\"%s\",\"ledAm\":%u,\"ledMax\":%d,\"power\":%d,\"bright\":%u,\"auto\":%d,\"rnd\":%d,\"period\":%u,"
+           "{\"id\":\"%06x\",\"fw\":\"%s\",\"ledAm\":%u,\"ledMax\":%d,\"power\":%d,\"bright\":%u,\"auto\":%d,\"rnd\":%d,\"period\":%u,"
            "\"offOn\":%d,\"offMin\":%u,\"maxMa\":%u,\"cur\":%u,\"count\":%d,\"heap\":%u,\"order\":%u,\"favorites\":\"%s\"}",
-           FW_VERSION, (unsigned)cfg.ledAm, LED_MAX, cfg.power ? 1 : 0, (unsigned)cfg.bright, cfg.autoCh ? 1 : 0,
+           (unsigned)ESP.getChipId(), FW_VERSION, (unsigned)cfg.ledAm, LED_MAX, cfg.power ? 1 : 0, (unsigned)cfg.bright, cfg.autoCh ? 1 : 0,
            cfg.rndCh ? 1 : 0, (unsigned)cfg.prdCh, cfg.turnOff ? 1 : 0, (unsigned)cfg.offTmr, (unsigned)pwr.maxMa,
            (unsigned)(forceTmr.state() ? forceEff : curEff), EFFECT_COUNT, (unsigned)ESP.getFreeHeap(), (unsigned)colorOrder.order, favorites);
   webJson(200, b);
@@ -90,7 +90,7 @@ static void webSendEffect(byte n) {
   char b[416];
   int len = snprintf(b, sizeof(b), "{\"n\":%u,\"fav\":%d,\"scale\":%u,\"speed\":%u", (unsigned)n, effAt(n).fav ? 1 : 0,
                      (unsigned)effAt(n).scale, (unsigned)effAt(n).speed);
-  if (n != FIRE2_EFF) {
+  if (n < LIGHT_FIRST && n != FIRE2_EFF) {
     const FxStyle& s = styleAt(n);
     len += snprintf(b+len,sizeof(b)-len,",\"preset\":%u,\"smooth\":%u,\"param1\":%u,\"param2\":%u,\"palette\":\"",
                     s.preset,s.smooth,s.a,s.b);
@@ -335,7 +335,9 @@ static bool webEffectArg(long& n) {
 // Заводские параметры берём из тех же конструкторов, что при первом пуске.
 static void resetEffect(byte n, bool resetFav) {
   bool fav = effAt(n).fav;
-  if (n >= CUSTOM_FIRST) {
+  if (n >= LIGHT_FIRST) {
+    effAt(n) = LightSettings().fx[n-LIGHT_FIRST];
+  } else if (n >= CUSTOM_FIRST) {
     CustomSettings defaults;
     effAt(n) = defaults.fx[n-CUSTOM_FIRST];
     styleAt(n) = defaults.colors[n-CUSTOM_FIRST];
@@ -428,7 +430,7 @@ static void handleEffectPost() {
     return;
   }
   // Разбираем все поля до первой записи, включая ручную палитру.
-  FxStyle next = styleAt(n);
+  FxStyle next = n < LIGHT_FIRST ? styleAt(n) : FxStyle();
   const char* keys[] = {"preset","smooth","param1","param2"};
   byte* values[] = {&next.preset,&next.smooth,&next.a,&next.b};
   bool styleChanged = false;
@@ -436,13 +438,13 @@ static void handleEffectPost() {
     long v;
     int status = webArgInt(keys[i],0,i ? 255 : 12,v);
     if (!status) continue;
-    if (status < 0 || n == FIRE2_EFF) return webError(400,keys[i]);
+    if (status < 0 || n >= LIGHT_FIRST || n == FIRE2_EFF) return webError(400,keys[i]);
     *values[i] = v;
     styleChanged = true;
   }
   if (webServer.hasArg("palette")) {
     const String& data = webServer.arg("palette");
-    if (n == FIRE2_EFF || data.length()<12 || data.length()>48 || data.length()%6)
+    if (n >= LIGHT_FIRST || n == FIRE2_EFF || data.length()<12 || data.length()>48 || data.length()%6)
       return webError(400,"palette");
     next.count = data.length()/6;
     for (unsigned i=0;i<data.length();i+=2) {
@@ -777,7 +779,18 @@ void webBegin() {
   webServer.on("/api/scenes/delete", HTTP_POST, handleSceneDelete);
   webServer.onNotFound([]() { webError(404, "not found"); });
   webServer.begin();
-  if (MDNS.begin(MDNS_NAME)) MDNS.addService("http", "tcp", 80);
+  if (MDNS.begin(MDNS_NAME)) {
+    MDNS.setHostProbeResultCallback([](const char*, bool ok) {
+      if (!ok) {
+        char alternate[24];
+        snprintf(alternate, sizeof(alternate), "gyvertwink-%06x", (unsigned)ESP.getChipId());
+        MDNS.setHostname(alternate);
+      }
+    });
+    char instance[24];
+    snprintf(instance, sizeof(instance), "gyvertwink-%06x", (unsigned)ESP.getChipId());
+    MDNS.addService(instance, "http", "tcp", 80);
+  }
 }
 
 void webTick() {

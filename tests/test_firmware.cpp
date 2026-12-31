@@ -16,6 +16,7 @@ static void resetAll() {
   windowFx = WindowSettings();
   evening = EveningSettings();
   EEevening = EEManager(evening);
+  lighting = LightSettings();
   customFx = CustomSettings();
   EEcustom = EEManager(customFx);
   for (auto& s : styles) s = FxStyle();
@@ -1011,7 +1012,7 @@ TEST(studio_all_modes_use_selected_colors) {
     xy[i][1]=(i*31)&255;
   }
   recalcBounds();
-  for (int n=0;n<EFFECT_COUNT;++n) {
+  for (int n=0;n<LIGHT_FIRST;++n) {
     if (n==FIRE2_EFF) continue;  // отдельный тест шести уровней
     CHECK_EQ(webPost("/api/effect",{{"n",std::to_string(n)},{"preset","12"},{"palette","0000ff0000ff"}}).code,200);
     for (int k : {0,128,255}) {
@@ -1053,7 +1054,7 @@ TEST(studio_scene_roundtrip_and_corruption) {
   CHECK_EQ(cfg.ledAm,200);
   CHECK_EQ(pwr.maxMa,1800);
   // Сцена 1.5 с прежним расширением и картой без блока палитр.
-  saved.erase(sizeof(SceneExtraHeader)+sizeof(SceneWindow),sizeof(styles)+sizeof(evening)+sizeof(customFx));
+  saved.erase(sizeof(SceneExtraHeader)+sizeof(SceneWindow),sizeof(styles)+sizeof(evening)+sizeof(customFx)+sizeof(lighting));
   SceneExtraHeader h;
   memcpy(&h,saved.data(),sizeof(h));
   h.flags=SCENE_X_MAP;
@@ -1165,7 +1166,7 @@ TEST(evening_api_scene_and_previous_version) {
   auto& bytes=LittleFS.files["/x0.bin"];
   SceneExtraHeader h;
   memcpy(&h,bytes.data(),sizeof(h));
-  bytes.erase(sizeof(h)+sizeof(SceneWindow)+sizeof(styles),sizeof(evening)+sizeof(customFx));
+  bytes.erase(sizeof(h)+sizeof(SceneWindow)+sizeof(styles),sizeof(evening)+sizeof(customFx)+sizeof(lighting));
   bytes[sizeof(h)+sizeof(SceneWindow)-1]=35;
   h.flags=SCENE_X_MAP|SCENE_X_STYLES;
   uint16_t a=1,b=0;
@@ -1240,9 +1241,9 @@ TEST(custom_slots_and_reset_scopes) {
   auto& bytes=LittleFS.files["/x0.bin"];
   SceneExtraHeader h;
   memcpy(&h,bytes.data(),sizeof(h));
-  bytes.erase(sizeof(h)+sizeof(SceneWindow)+sizeof(styles)+sizeof(evening),sizeof(customFx));
+  bytes.erase(sizeof(h)+sizeof(SceneWindow)+sizeof(styles)+sizeof(evening),sizeof(customFx)+sizeof(lighting));
   bytes[sizeof(h)+sizeof(SceneWindow)-1]=47;
-  h.flags &= ~SCENE_X_CUSTOM;
+  h.flags &= ~(SCENE_X_CUSTOM | SCENE_X_LIGHT);
   uint16_t a=1,b=0;
   fletcherAdd(a,b,(const byte*)bytes.data()+sizeof(h),bytes.size()-sizeof(h));
   h.sum=(b<<8)|a;
@@ -1253,4 +1254,70 @@ TEST(custom_slots_and_reset_scopes) {
   CHECK_EQ(curEff,47);
   CHECK_EQ(cfg.ledAm,100);
   CHECK_EQ(effAt(48).scale,33);
+}
+
+TEST(light_modes_static_and_saved) {
+  resetAll();
+  sceneMapSetup(100);
+  CHECK_EQ(EFFECT_COUNT,54);
+  for (byte n=50; n<54; ++n) {
+    CHECK(!effAt(n).fav);
+    runEffect(n);
+    CRGB c = leds[0];
+    CHECK(c.r > 0 && c.g > 0);
+    if (n == 53) CHECK(c.r <= 40 && c.g <= 10);
+    if (n == 52) CHECK(c.b > c.r);
+    for (int k=0;k<32;++k) runEffect(n);
+    for (int i=0;i<100;++i) {
+      CHECK_EQ(leds[i].r,c.r);
+      CHECK_EQ(leds[i].g,c.g);
+      CHECK_EQ(leds[i].b,c.b);
+    }
+    CHECK_EQ(webPost("/api/effect",{{"n",std::to_string(n)},{"preset","12"}}).code,400);
+  }
+  curEff = 53;
+  effAt(53).scale=121;
+  CHECK(sceneSave(0,"Ночь",true));
+  effAt(53).scale=255;
+  curEff=0;
+  CHECK(sceneLoad(0));
+  CHECK_EQ(curEff,53);
+  CHECK_EQ(effAt(53).scale,121);
+}
+
+TEST(light_load_scene_from_110) {
+  resetAll();
+  sceneMapSetup(100);
+  curEff = 49;
+  effAt(49).speed = 77;
+  CHECK(sceneSave(0,"Шум",true));
+  auto& bytes = LittleFS.files["/x0.bin"];
+  SceneExtraHeader h;
+  memcpy(&h,bytes.data(),sizeof(h));
+  bytes.erase(sizeof(h)+sizeof(SceneWindow)+sizeof(styles)+sizeof(evening)+sizeof(customFx),sizeof(lighting));
+  h.flags &= ~SCENE_X_LIGHT;
+  uint16_t a=1,b=0;
+  fletcherAdd(a,b,(const byte*)bytes.data()+sizeof(h),bytes.size()-sizeof(h));
+  h.sum=(b<<8)|a;
+  memcpy(&bytes[0],&h,sizeof(h));
+  effAt(53).scale=45;
+  effAt(49).speed=10;
+  cfg.ledAm=10;
+  curEff=53;
+  CHECK(sceneLoad(0));
+  CHECK_EQ(curEff,49);
+  CHECK_EQ(effAt(49).speed,77);
+  CHECK_EQ(effAt(53).scale,45);
+  CHECK_EQ(cfg.ledAm,100);
+}
+
+TEST(light_mdns_instance_and_conflict) {
+  resetAll();
+  webBegin();
+  CHECK(MDNS.name=="gyvertwink");
+  CHECK(MDNS.instance=="gyvertwink-123abc._http._tcp.local.:80");
+  CHECK(MDNS.probe);
+  MDNS.probe("gyvertwink.local",false);
+  CHECK(MDNS.name=="gyvertwink-123abc");
+  CHECK(webGet("/api/state").body.find("\"id\":\"123abc\"")!=std::string::npos);
 }
