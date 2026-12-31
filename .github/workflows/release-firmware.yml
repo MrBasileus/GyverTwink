@@ -65,6 +65,8 @@ jobs:
             cat > notes.md <<NOTES
           **Прошивка GyverTwink $ver** (коммит $short).
 
+          Доработки форка разработал OpenAI Codex по заданиям MrBasileus. Основа — UkWood 1.4 и оригинальный проект AlexGyver.
+
           - \`firmware-d1_mini.bin\` - WeMos D1 mini, \`firmware-nodemcuv2.bin\` - NodeMCU; \`SHA256SUMS\` - контрольные суммы.
           - Первая заливка на новую плату - по USB (адрес \`0x0\`), дальше обновление по WiFi через веб-интерфейс (вкладка «Прошивка»). Подробно: README, раздел «Прошивка».
           NOTES

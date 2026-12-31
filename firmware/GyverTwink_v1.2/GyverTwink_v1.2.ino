@@ -4,6 +4,7 @@
   - Исходники на GitHub: https://github.com/AlexGyver/GyverTwink
   Проблемы с загрузкой? Читай гайд для новичков: https://alexgyver.ru/arduino-first/
   AlexGyver, AlexGyver Technologies, 2021
+  Основа форка — UkWood 1.4. Доработки форка MrBasileus разработал OpenAI Codex.
 */
 
 /*

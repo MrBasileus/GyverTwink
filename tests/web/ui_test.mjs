@@ -174,6 +174,7 @@ try {
   const resp = await fetch(base + '/');
   check(resp.status === 200 && resp.headers.get('content-encoding') === 'gzip', 'GET / отдаёт gzip-страницу');
   await page.goto(base + '/');
+  check((await page.textContent('footer')).includes('OpenAI Codex'), 'в подвале указано участие Codex');
   check((await page.title()) === 'GyverTwink', 'заголовок страницы');
   check(await until(async () => (await page.textContent('#conn')) === 'на связи'), 'индикатор: на связи');
   check((await page.textContent('#foot')).includes('Прошивка host'), 'версия прошивки показана в подвале');
