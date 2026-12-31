@@ -100,11 +100,18 @@ static void windowFrame(byte mode, byte scale, uint32_t phase, byte fade) {
       case Aurora: {
         int p = x*(100+scale)/256;
         int green = glow(y-45-fxEase(p+t/3)*u1/256,0,48+u2*3/8);
-        int violet = glow(y-110-fxEase(p-t/4+80)*u1/256,0,37+u2*3/8);
-        v = (green*60+violet*240)/max(1,green+violet);
-        r = 3 + violet/2;
-        g = 12 + green*4/5 + violet/6;
-        b = 21 + green/2 + violet*3/4;
+        int pink = glow(y-110-fxEase(p-t/4+80)*u1/256,0,37+u2*3/8);
+        if (s.preset) {
+          // Сохраняем индекс и огибающую яркости для выбранных палитр.
+          v = (green*60+pink*240)/max(1,green+pink);
+          r = 3 + pink/2;
+          g = 12 + green*4/5 + pink/6;
+          b = 21 + green/2 + pink*3/4;
+        } else {
+          r = 1 + green/14 + pink*3/5;
+          g = 10 + green*9/10 + pink/10;
+          b = 4 + green/4 + pink*3/10;
+        }
         break;
       }
       case Bulbs:

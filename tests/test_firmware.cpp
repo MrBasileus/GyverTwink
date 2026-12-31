@@ -874,6 +874,29 @@ TEST(new_effect_cross_fade_from_old_effect) {
 
 int main() { return runAllTests(); }
 
+TEST(aurora_native_green_and_pink) {
+  resetAll();
+  setLedAmount(100);
+  for (int i=0; i<100; ++i) {
+    xy[i][0] = (i%10)*28;
+    xy[i][1] = (i/10)*28;
+  }
+  recalcBounds();
+  const auto& effect = windowFx.fx[Aurora];
+  for (int f=0; f<200; f+=5) {
+    windowFrame(Aurora, effect.scale, 2*f*effect.speed, 0);
+    int green=0, pink=0;
+    for (int i=0; i<100; ++i) {
+      const CRGB& c = leds[i];
+      CHECK(c.b <= max(c.r,c.g));
+      if (c.g > 100 && c.g > c.r*2) ++green;
+      if (c.r > 80 && c.r > c.b && c.b > c.g) ++pink;
+    }
+    CHECK(green > pink);
+    CHECK(pink > 0);
+  }
+}
+
 TEST(window_geometry_and_extremes) {
   for (int n : {100,200}) {
     resetAll();
