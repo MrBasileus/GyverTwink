@@ -36,7 +36,7 @@ static bool sceneExtraHeader(File& f, SceneExtraHeader& h, uint16_t& n) {
   if (h.magic[0] != 'G' || h.magic[1] != 'X' || h.version != SCENE_X_VERSION) return false;
   n = (h.flags & SCENE_X_MAP) ? h.n : 0;
   if ((h.flags & SCENE_X_MAP) && (n < 1 || n > LED_MAX)) return false;
-  size_t want = sizeof(h) + h.fireSize + (n ? sizeof(MM) + 2 * (size_t)n : 0);
+  size_t want = sizeof(h) + ((h.flags & SCENE_X_CUSTOM) ? sizeof(customFx) : 0) + ((h.flags & SCENE_X_EVENING) ? sizeof(evening) : 0) + ((h.flags & SCENE_X_STYLES) ? sizeof(styles) : 0) + h.fireSize + (n ? sizeof(MM) + 2 * (size_t)n : 0);
   return f.size() == want;
 }
 
@@ -173,13 +173,26 @@ int sceneCleanName(const char* in, char* out) {
   return blank ? -1 : n;
 }
 
+// Версия 1.4 пропускает блок неизвестного размера и читает карту дальше.
+// В основной записи оставляем допустимый для 1.4 номер, иначе потеряется весь список.
+struct SceneWindow {
+  Fire2 fire;
+  WindowSettings settings;
+  byte current;
+};
+static_assert(sizeof(SceneWindow) == 52, "формат расширения сцен");
+
 // записать дополнения слота во временный файл: настройки «Огня v2» и (withMap) схема светодиодов
 static bool sceneExtraWriteTmp(byte slot, bool withMap) {
   char tmp[14];
   sceneExtraPath(slot, tmp, "tmp");
-  SceneExtraHeader h = {{'G', 'X'}, SCENE_X_VERSION, (byte)(withMap ? SCENE_X_MAP : 0), (byte)sizeof(Fire2), 0, (uint16_t)(withMap ? cfg.ledAm : 0), 0};
+  SceneExtraHeader h = {{'G', 'X'}, SCENE_X_VERSION, (byte)(SCENE_X_CUSTOM | SCENE_X_EVENING | SCENE_X_STYLES | (withMap ? SCENE_X_MAP : 0)), (byte)sizeof(SceneWindow), 0, (uint16_t)(withMap ? cfg.ledAm : 0), 0};
   uint16_t a = 1, b = 0;
-  fletcherAdd(a, b, (const byte*)&fire2, sizeof(Fire2));
+  SceneWindow extra = {fire2, windowFx, curEff};
+  fletcherAdd(a, b, (const byte*)&extra, sizeof(extra));
+  fletcherAdd(a, b, (const byte*)styles, sizeof(styles));
+  fletcherAdd(a, b, (const byte*)&evening, sizeof(evening));
+  fletcherAdd(a, b, (const byte*)&customFx, sizeof(customFx));
   if (withMap) {
     fletcherAdd(a, b, (const byte*)&mm, sizeof(MM));
     fletcherAdd(a, b, (const byte*)xy, 2 * (size_t)cfg.ledAm);
@@ -187,7 +200,10 @@ static bool sceneExtraWriteTmp(byte slot, bool withMap) {
   h.sum = (b << 8) | a;
   File f = LittleFS.open(tmp, "w");
   if (!f) return false;
-  bool ok = f.write((const uint8_t*)&h, sizeof(h)) == sizeof(h) && f.write((const uint8_t*)&fire2, sizeof(Fire2)) == sizeof(Fire2);
+  bool ok = f.write((const uint8_t*)&h, sizeof(h)) == sizeof(h) && f.write((const uint8_t*)&extra, sizeof(extra)) == sizeof(extra);
+  if (ok) ok = f.write((const uint8_t*)styles, sizeof(styles)) == sizeof(styles);
+  if (ok) ok = f.write((const uint8_t*)&evening, sizeof(evening)) == sizeof(evening);
+  if (ok) ok = f.write((const uint8_t*)&customFx, sizeof(customFx)) == sizeof(customFx);
   if (ok && withMap) {
     ok = f.write((const uint8_t*)&mm, sizeof(MM)) == sizeof(MM) && f.write((const uint8_t*)xy, 2 * (size_t)cfg.ledAm) == 2 * (size_t)cfg.ledAm;
   }
@@ -209,7 +225,7 @@ bool sceneSave(byte slot, const char* cleanName, bool withMap) {
   s.autoCh = cfg.autoCh;
   s.rndCh = cfg.rndCh;
   s.prdCh = cfg.prdCh ? cfg.prdCh : 1;
-  s.curEff = curEff < EFFECT_COUNT ? curEff : 0;
+  s.curEff = curEff < WINDOW_FIRST ? curEff : 0;
   memcpy(s.effs, effs, sizeof(effs));
   memcpy(s.fx, effsX, sizeof(effsX));
   char tmp[14], path[14];
@@ -243,7 +259,7 @@ static void sceneExtraApply(byte slot) {
   }
   uint16_t a = 1, b = 0;
   byte buf[64];
-  size_t left = h.fireSize + (n ? sizeof(MM) + 2 * (size_t)n : 0);
+  size_t left = f.size() - sizeof(h);   // все блоки, включая палитры
   while (left) {
     size_t k = f.read(buf, left < sizeof(buf) ? left : sizeof(buf));
     if (k == 0) break;
@@ -255,11 +271,31 @@ static void sceneExtraApply(byte slot) {
   f = LittleFS.open(path, "r");
   if (!f) return;
   f.read((uint8_t*)&h, sizeof(h));
-  if (h.fireSize == sizeof(Fire2)) {
+  if (h.fireSize == sizeof(SceneWindow)) {
+    SceneWindow extra;
+    if (f.read((uint8_t*)&extra, sizeof(extra)) != sizeof(extra)) return;
+    fire2 = extra.fire;
+    windowFx = extra.settings;
+    if (extra.current >= WINDOW_FIRST && extra.current < EFFECT_COUNT) curEff = extra.current;
+    EEwindow.update();
+    EEfire2.update();
+  } else if (h.fireSize == sizeof(Fire2)) {
     f.read((uint8_t*)&fire2, sizeof(Fire2));
     EEfire2.update();
   } else {
     for (size_t i = 0; i < h.fireSize; i++) f.read(buf, 1);   // настройки огня другой версии не берём
+  }
+  if (h.flags & SCENE_X_STYLES) {
+    if (f.read((uint8_t*)styles, sizeof(styles)) != sizeof(styles)) return;
+    EEstyles.update();
+  }
+  if (h.flags & SCENE_X_EVENING) {
+    if (f.read((uint8_t*)&evening, sizeof(evening)) != sizeof(evening)) return;
+    EEevening.update();
+  }
+  if (h.flags & SCENE_X_CUSTOM) {
+    if (f.read((uint8_t*)&customFx, sizeof(customFx)) != sizeof(customFx)) return;
+    EEcustom.update();
   }
   if (n) {
     MM skip;

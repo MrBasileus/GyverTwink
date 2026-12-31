@@ -15,6 +15,7 @@ void portalRoutine() {
 
 void startStrip() {
   strip = &FastLED.addLeds<LED_TYPE, LED_PIN, LED_ORDER>(leds, LED_MAX).setCorrection(TypicalLEDStrip);
+  strip->setDither(0);   // прямой showLeds обходит защиту FastLED при частоте <100 Гц
   colorOrderApply();   // порядок по умолчанию; настоящий читается из EEPROM позже
   strip->setLeds(leds, LED_MAX);
   strip->clearLedData();

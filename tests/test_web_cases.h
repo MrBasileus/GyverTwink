@@ -369,3 +369,28 @@ TEST(web_responses_are_not_cached) {
   CHECK(webGet("/api/state").headers["Cache-Control"] == "no-store");
   CHECK(webPost("/api/set", {{"bright", "1"}}).headers["Cache-Control"] == "no-store");
 }
+
+TEST(web_favorites_all_none_and_scene) {
+  resetAll();
+  curEff=47;
+  styleAt(49).a=42;
+  effAt(25).scale=234;
+  CHECK_EQ(webPost("/api/favorites",{}).code,400);
+  CHECK_EQ(webPost("/api/favorites",{{"fav","2"}}).code,400);
+  CHECK(effAt(0).fav && !effAt(48).fav);
+  for (int value : {1,0}) {
+    Resp r=webPost("/api/favorites",{{"fav",std::to_string(value)}});
+    CHECK_EQ(r.code,200);
+    CHECK(r.body.find("\"favorites\":\""+std::string(EFFECT_COUNT,'0'+value)+"\"}")!=std::string::npos);
+    for (byte n=0;n<EFFECT_COUNT;n++) CHECK(effAt(n).fav == bool(value));
+    CHECK_EQ(curEff,47);
+    CHECK_EQ(styleAt(49).a,42);
+    CHECK_EQ(effAt(25).scale,234);
+    if (value) CHECK(sceneSave(0,"Все",false));
+  }
+  switchEff();
+  CHECK_EQ(curEff,47);
+  CHECK(EEcustom.updates && EEevening.updates && EEwindow.updates && EEfire2.updates && EEfx.updates && EEeff.updates);
+  CHECK(sceneLoad(0));
+  for (byte n=0;n<EFFECT_COUNT;n++) CHECK(effAt(n).fav);
+}

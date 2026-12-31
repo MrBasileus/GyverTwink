@@ -29,9 +29,9 @@
 #define LED_TYPE WS2812 // чип ленты
 #define LED_ORDER RGB   // порядок байт у FastLED не меняем: порядок цветов ленты - настройка в вебе (colorder.ino), по умолчанию GRB
 #define LED_MAX 1000    // макс. светодиодов (не меньше XY_BASE, см. types.h)
-#define EEPROM_SIZE 2560   // размер EEPROM (ограничение ESP8266 - 4096); хватает ли его блокам, проверяет static_assert ниже
+#define EEPROM_SIZE 3840   // размер EEPROM (ограничение ESP8266 - 4096); хватает ли его блокам, проверяет static_assert ниже
 
-#define FW_VERSION "1.4"   // версия прошивки (показывается в веб-интерфейсе)
+#define FW_VERSION "1.10-precise"   // версия прошивки (показывается в веб-интерфейсе)
 
 // ограничение тока ленты: яркость автоматически снижается, чтобы не перегрузить блок питания
 #define POWER_LIMIT_MA 0  // лимит по умолчанию в мА, 0 - выключен (меняется из приложения/по UDP)
@@ -101,14 +101,22 @@ EEManager EEsched(sched);
 Guard guard;
 EEManager EEguard(guard);
 
-// настройки «Огня v2» (effects.ino): самый последний блок
+// настройки «Огня v2» (effects.ino)
 Fire2 fire2;
+WindowSettings windowFx;
+EEManager EEwindow(windowFx);
+EveningSettings evening;
+EEManager EEevening(evening);
+CustomSettings customFx;
+EEManager EEcustom(customFx);
+FxStyle styles[EVENING_FIRST];
+EEManager EEstyles(styles);
 EEManager EEfire2(fire2);
 
-// все блоки EEPROM (12 штук, у каждого ещё байт-ключ) должны помещаться в EEPROM_SIZE; XY_BASE и LED_MAX связаны блоком координат
+// все блоки EEPROM (16 штук, у каждого ещё байт-ключ) должны помещаться в EEPROM_SIZE; XY_BASE и LED_MAX связаны блоком координат
 static_assert(LED_MAX >= XY_BASE, "LED_MAX не может быть меньше XY_BASE");
 static_assert(sizeof(PortalCfg) + sizeof(Cfg) + sizeof(effs) + sizeof(MM) + sizeof(byte[XY_BASE][2]) + sizeof(Pwr) + sizeof(effsX) + sizeof(Sched) +
-                  sizeof(Guard) + sizeof(Fire2) + sizeof(byte[LED_MAX - XY_BASE][2]) + sizeof(ColorOrder) + 12 <= EEPROM_SIZE,
+                  sizeof(Guard) + sizeof(Fire2) + sizeof(byte[LED_MAX - XY_BASE][2]) + sizeof(ColorOrder) + sizeof(WindowSettings) + sizeof(styles) + sizeof(evening) + sizeof(customFx) + 16 <= EEPROM_SIZE,
               "блоки EEPROM не помещаются в EEPROM_SIZE");
 
 // порядок цветов ленты (colorder.ino): тоже отдельный блок в конце
@@ -170,6 +178,10 @@ void setup() {
   EExyHi.begin(EEfire2.nextAddr(), (uint8_t)(LED_MAX - XY_BASE));   // координаты светодиодов после XY_BASE-го
   EEcolor.begin(EExyHi.nextAddr(), 'a');   // порядок цветов ленты
   colorOrderApply();
+  EEwindow.begin(EEcolor.nextAddr(), 'W');
+  EEstyles.begin(EEwindow.nextAddr(), 'P');
+  EEevening.begin(EEstyles.nextAddr(), 'E');
+  EEcustom.begin(EEevening.nextAddr(), 'C');
   guard.token[TOKEN_MAX] = '\0';   // защита от мусора в EEPROM
 
   cfg.ledAm = constrain(cfg.ledAm, 1, LED_MAX);   // защита от мусора в епром
@@ -197,6 +209,10 @@ void loop() {
   EEguard.tick();
   EEfire2.tick();
   EEcolor.tick();
+  EEwindow.tick();
+  EEstyles.tick();
+  EEevening.tick();
+  EEcustom.tick();
 
   parsing();  // парсим udp
   webTick();  // веб-интерфейс

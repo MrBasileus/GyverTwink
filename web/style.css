@@ -76,7 +76,12 @@ main { max-width: 560px; margin: 0 auto; padding: 4px 16px 32px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .row + .row { border-top: 1px solid var(--line); }
 .row label { flex: 1 1 40%; }
-.row .val { min-width: 3ch; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.row input.exact { flex: 0 0 60px; width: 60px; padding: 0 4px; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; }
+.exact::-webkit-inner-spin-button, .exact::-webkit-outer-spin-button { appearance: none; }
+.exact:focus { outline: 2px solid var(--accent); }
+.row label[data-units]::after { display: block; content: attr(data-units); color: var(--muted); font-size: 13px; }
+.row:has(.exact) label { min-width: 0; overflow-wrap: anywhere; }
+.row:has(.exact) input[type=range] { min-width: 68px; }
 input[type=range] { flex: 1 1 40%; min-width: 120px; accent-color: var(--accent); height: 32px; }
 input[type=number], input[type=text] {
   width: 110px;
@@ -130,12 +135,18 @@ button.btn.block { width: 100%; }
 #power { width: 100%; min-height: 64px; font-size: 20px; }
 #power.off { background: transparent; color: var(--text); border: 2px solid var(--line); }
 .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+#favTools { display: flex; gap: 8px; flex-wrap: wrap; }
+#favTools button { flex: 1 1 135px; font-size: 14px; padding: 8px; min-height: 44px; }
+#favCount { margin: 10px 0 14px; }
+#effList button.fav::before { content: "★ "; color: var(--accent); }
+#effList button.fav { background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
+#effList summary span { color: var(--muted); font-size: 12px; }
 #effList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #effList button {
   width: 100%;
   min-height: 44px;
   text-align: left;
-  padding: 0 12px;
+  padding: 7px 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--bg);
@@ -191,3 +202,13 @@ code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
 #tab-vcalib input[type=file] { width: 100%; margin: 6px 0 10px; color: var(--text); }
 #tab-vcalib .row input[type=number] { width: 96px; }
 #sceneName { flex: 1 1 auto; width: auto; min-width: 0; }
+#effList summary { cursor: pointer; padding: 12px; border: 1px solid currentColor; border-radius: 10px; }
+#effList details:has(.cur) summary { color: var(--accent); }
+#effList details button { margin-top: 5px; }
+#styleBox select { max-width: 65%; }
+#stops > div { display: flex; align-items: center; gap: 5px; margin: 6px 0; }
+#stops input { cursor: pointer; width: 52px; height: 42px; border: 0; background: none; padding: 0; }
+#stops span { flex: 1; font: 14px monospace; }
+#stops button { cursor: pointer; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; width: 40px; height: 42px; font-size: 19px; }
+#stops button:disabled { opacity: .3; }
+#styleBox [hidden] { display: none; }

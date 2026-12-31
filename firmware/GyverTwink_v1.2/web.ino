@@ -72,19 +72,42 @@ static int webArgSigned(const char* name, long lo, long hi, long& v) {
 
 static void webSendState() {
   char b[320];
+  char favorites[EFFECT_COUNT+1];
+  for (byte n=0; n<EFFECT_COUNT; ++n) favorites[n] = effAt(n).fav ? '1' : '0';
+  favorites[EFFECT_COUNT] = 0;
   snprintf(b, sizeof(b),
            "{\"fw\":\"%s\",\"ledAm\":%u,\"ledMax\":%d,\"power\":%d,\"bright\":%u,\"auto\":%d,\"rnd\":%d,\"period\":%u,"
-           "\"offOn\":%d,\"offMin\":%u,\"maxMa\":%u,\"cur\":%u,\"count\":%d,\"heap\":%u,\"order\":%u}",
+           "\"offOn\":%d,\"offMin\":%u,\"maxMa\":%u,\"cur\":%u,\"count\":%d,\"heap\":%u,\"order\":%u,\"favorites\":\"%s\"}",
            FW_VERSION, (unsigned)cfg.ledAm, LED_MAX, cfg.power ? 1 : 0, (unsigned)cfg.bright, cfg.autoCh ? 1 : 0,
            cfg.rndCh ? 1 : 0, (unsigned)cfg.prdCh, cfg.turnOff ? 1 : 0, (unsigned)cfg.offTmr, (unsigned)pwr.maxMa,
-           (unsigned)(forceTmr.state() ? forceEff : curEff), EFFECT_COUNT, (unsigned)ESP.getFreeHeap(), (unsigned)colorOrder.order);
+           (unsigned)(forceTmr.state() ? forceEff : curEff), EFFECT_COUNT, (unsigned)ESP.getFreeHeap(), (unsigned)colorOrder.order, favorites);
   webJson(200, b);
 }
 
+static int hexVal(char c);
+
 static void webSendEffect(byte n) {
-  char b[260];
+  char b[416];
   int len = snprintf(b, sizeof(b), "{\"n\":%u,\"fav\":%d,\"scale\":%u,\"speed\":%u", (unsigned)n, effAt(n).fav ? 1 : 0,
                      (unsigned)effAt(n).scale, (unsigned)effAt(n).speed);
+  if (n != FIRE2_EFF) {
+    const FxStyle& s = styleAt(n);
+    len += snprintf(b+len,sizeof(b)-len,",\"preset\":%u,\"smooth\":%u,\"param1\":%u,\"param2\":%u,\"palette\":\"",
+                    s.preset,s.smooth,s.a,s.b);
+    for (int i=0; i<constrain((int)s.count,2,8); ++i)
+      len += snprintf(b+len,sizeof(b)-len,"%02x%02x%02x",s.rgb[i][0],s.rgb[i][1],s.rgb[i][2]);
+    len += snprintf(b+len,sizeof(b)-len,"\",\"samples\":\"");
+    // У пространственных режимов с родными цветами нет единой шкалы.
+    if (s.preset || n < WINDOW_FIRST || n >= CUSTOM_FIRST) {
+      byte base = n < 22 ? n%11 : n == 23 ? 1 : n == 26 ? 3 : n == 27 ? 6 : 0;
+      for (int i=0;i<16;++i) {
+        CRGB c = styledColor(n,i*16,base);
+        if (!s.preset && n == 24) c = CRGB(min(i*48,255),constrain(i*48-255,0,255),max(i*48-510,0));
+        len += snprintf(b+len,sizeof(b)-len,"%02x%02x%02x",c.r,c.g,c.b);
+      }
+    }
+    len += snprintf(b+len,sizeof(b)-len,"\"");
+  }
   if (n == FIRE2_EFF) {   // у «Огня v2» ещё три параметра формы и цвета шести уровней жара (cols - 18 байт в hex: rrggbb по уровням)
     len += snprintf(b + len, sizeof(b) - len, ",\"shape\":%u,\"sparks\":%u,\"flicker\":%u,\"cols\":\"", (unsigned)fire2.shape,
                     (unsigned)fire2.sparks, (unsigned)fire2.flicker);
@@ -280,6 +303,21 @@ static void handleSet() {
   webSendState();
 }
 
+static void handleFavorites() {
+  if (!webAllowed()) return;
+  long value;
+  if (webArgInt("fav", 0, 1, value) != 1) {
+    webError(400, "fav");
+    return;
+  }
+  for (byte n=0; n<EFFECT_COUNT; ++n) {
+    if (effAt(n).fav == bool(value)) continue;
+    effAt(n).fav = value;
+    effSave(n);
+  }
+  webSendState();
+}
+
 static void handleNext() {
   if (!webAllowed()) return;
   settingsTouch();
@@ -292,6 +330,57 @@ static bool webEffectArg(long& n) {
   if (webArgInt("n", 0, EFFECT_COUNT - 1, n) > 0) return true;
   webError(400, "n");
   return false;
+}
+
+// Заводские параметры берём из тех же конструкторов, что при первом пуске.
+static void resetEffect(byte n, bool resetFav) {
+  bool fav = effAt(n).fav;
+  if (n >= CUSTOM_FIRST) {
+    CustomSettings defaults;
+    effAt(n) = defaults.fx[n-CUSTOM_FIRST];
+    styleAt(n) = defaults.colors[n-CUSTOM_FIRST];
+  } else {
+    styleAt(n) = FxStyle();
+    if (n >= EVENING_FIRST) effAt(n) = EveningSettings().fx[n-EVENING_FIRST];
+    else if (n >= WINDOW_FIRST) effAt(n) = WindowSettings().fx[n-WINDOW_FIRST];
+    else if (n == FIRE2_EFF) fire2Defaults(fire2);
+    else if (n >= ACTIVE_PALETTES*2) {
+      Effects defaults[EXT_EFFECTS];
+      fxDefaults(defaults);
+      effAt(n) = defaults[n-ACTIVE_PALETTES*2];
+    } else effAt(n) = Effects();
+  }
+  if (!resetFav) effAt(n).fav = fav;
+  effSave(n);
+  if (n < EVENING_FIRST) EEstyles.update();
+}
+
+static void handleReset() {
+  if (!webAllowed()) return;
+  String scope = webServer.arg("scope");
+  if (scope == "effect") {
+    long n;
+    if (!webEffectArg(n)) return;
+    resetEffect(n, false);
+    webSendEffect(n);
+    return;
+  }
+  if (scope == "effects") {
+    for (byte n=0; n<EFFECT_COUNT; ++n) resetEffect(n, true);
+  } else if (scope == "settings") {
+    Cfg defaults;
+    settingsTouch();
+    setAutoSwitch(defaults.autoCh);
+    setRandomSwitch(defaults.rndCh);
+    setPeriod(defaults.prdCh);
+    setOffTimer(defaults.turnOff);
+    setOffMinutes(defaults.offTmr);
+    setBright(defaults.bright);
+  } else {
+    webError(400, "scope");
+    return;
+  }
+  webSendState();
 }
 
 static void handleEffectGet() {
@@ -337,6 +426,37 @@ static void handleEffectPost() {
   } else if ((rr > 0 || rg > 0 || rb > 0) && rv <= 0) {   // цвет без номера уровня: непонятно, куда писать
     webError(400, "lv");
     return;
+  }
+  // Разбираем все поля до первой записи, включая ручную палитру.
+  FxStyle next = styleAt(n);
+  const char* keys[] = {"preset","smooth","param1","param2"};
+  byte* values[] = {&next.preset,&next.smooth,&next.a,&next.b};
+  bool styleChanged = false;
+  for (int i=0;i<4;++i) {
+    long v;
+    int status = webArgInt(keys[i],0,i ? 255 : 12,v);
+    if (!status) continue;
+    if (status < 0 || n == FIRE2_EFF) return webError(400,keys[i]);
+    *values[i] = v;
+    styleChanged = true;
+  }
+  if (webServer.hasArg("palette")) {
+    const String& data = webServer.arg("palette");
+    if (n == FIRE2_EFF || data.length()<12 || data.length()>48 || data.length()%6)
+      return webError(400,"palette");
+    next.count = data.length()/6;
+    for (unsigned i=0;i<data.length();i+=2) {
+      int hi = hexVal(data[i]), lo = hexVal(data[i+1]);
+      if (hi < 0 || lo < 0) return webError(400,"palette");
+      next.rgb[i/6][i/2%3] = 16*hi+lo;
+    }
+    styleChanged = true;
+  }
+  if (styleChanged) {
+    styleAt(n) = next;
+    if (n >= CUSTOM_FIRST) EEcustom.update();
+    else if (n >= EVENING_FIRST) EEevening.update();
+    else EEstyles.update();
   }
   if (rf > 0) effAt(n).fav = fav;
   if (rs > 0) effAt(n).scale = scale;
@@ -632,6 +752,8 @@ void webBegin() {
   webServer.collectHeaders(hdrs, (size_t)2);
   webServer.on("/", HTTP_GET, handleRoot);
   webServer.on("/api/state", HTTP_GET, handleState);
+  webServer.on("/api/favorites", HTTP_POST, handleFavorites);
+  webServer.on("/api/reset", HTTP_POST, handleReset);
   webServer.on("/api/set", HTTP_POST, handleSet);
   webServer.on("/api/next", HTTP_POST, handleNext);
   webServer.on("/api/effect", HTTP_GET, handleEffectGet);

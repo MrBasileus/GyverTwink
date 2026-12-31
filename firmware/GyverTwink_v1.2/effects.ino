@@ -30,11 +30,14 @@ static void fxPos(int i, int& nx, int& ny) {
   ny = constrain((mm.maxY - xy[i][1]) * 255 / max((int)mm.h, 1), 0, 255);
 }
 
+#include "fx_style.h"
+
 // звёзды: кадр хранится в самом массиве leds, каждый кадр затухает и добавляются новые искры.
 // scale - сколько искр (плотность), speed - как быстро гаснут (поэтому направления нет)
 static void fxTwinkle(byte scale, byte speed) {
   int n = cfg.ledAm;
-  uint16_t keep = 256 - (6 + speed / 8);
+  const FxStyle& s = styles[22];
+  uint16_t keep = 256 - (6 + speed / 8) * (384-s.b) / 256;
   for (int i = 0; i < n; i++) {
     leds[i].r = leds[i].r * keep >> 8;
     leds[i].g = leds[i].g * keep >> 8;
@@ -43,7 +46,10 @@ static void fxTwinkle(byte scale, byte speed) {
   long want = (long)n * scale;   // искр за кадр: want / 10000, дробная часть - вероятностью
   int sparks = want / 10000;
   if (random(10000) < want % 10000) sparks++;
-  for (int k = 0; k < sparks; k++) leds[random(n)] = ColorFromPalette(paletteArr[0], random(256), 255, LINEARBLEND);
+  for (int k = 0; k < sparks; k++) {
+    CRGB c = styledColor(22, random(256), 0);
+    leds[random(n)] = CRGB(min(255,c.r*s.a/128),min(255,c.g*s.a/128),min(255,c.b*s.a/128));
+  }
 }
 
 // цвет «Огня v2» по жару 0..255: шесть уровней fire2.col равномерно по шкале, между ними линейный переход (целые числа)
@@ -60,6 +66,8 @@ static CRGB fire2Color(int heat) {
 static CRGB fxColor(byte e, int i, byte scale, uint16_t phase) {
   int nx, ny;
   fxPos(i, nx, ny);
+  byte n = ACTIVE_PALETTES*2 + e;
+  const FxStyle& s = styles[n];
   byte ph = phase;
   byte k = 1 + scale / 32;   // сколько волн укладывается на карту
   switch (e) {
@@ -68,8 +76,9 @@ static CRGB fxColor(byte e, int i, byte scale, uint16_t phase) {
       byte d = (nx + ny) / 2;
       byte arg = d * k + ph;
       byte v = fxTri(arg);
-      byte b = v > 160 ? (v - 160) * 255 / 95 : 0;
-      return fxScale(ColorFromPalette(paletteArr[1], d + (phase >> 2), 255, LINEARBLEND), b);
+      int width = 31 + s.a/2;
+      byte b = v > 255-width ? (v-255+width)*255/width : 0;
+      return fxScale(styledColor(n, d + ((phase * (uint32_t)s.b) >> 9), 1), b);
     }
     case FX_FIRE: {
       // пламя поднимается вверх: шум движется навстречу росту Y, жара больше внизу, наверху гаснет.
@@ -78,7 +87,8 @@ static CRGB fxColor(byte e, int i, byte scale, uint16_t phase) {
       // узор между рядами сдвигается почти на целый период, и направление движения кажется случайным или обратным.
       int lift = 255 - ny;
       int noise = inoise8(xy[i][0] * scale / 10, xy[i][1] * scale / 30 + phase, 0);
-      int heat = constrain(lift * 3 / 2 + noise - 200, 0, 255);
+      int heat = constrain(lift * 3 / 2 + (noise-128)*s.b/128 + s.a - 200, 0, 255);
+      if (s.preset) return fxScale(styledColor(n,heat,0),heat);
       return CRGB(min(heat * 3, 255), heat > 85 ? min((heat - 85) * 3, 255) : 0, heat > 170 ? (heat - 170) * 3 : 0);
     }
     case FX_FIRE2: {
@@ -110,26 +120,30 @@ static CRGB fxColor(byte e, int i, byte scale, uint16_t phase) {
     case FX_BREATH: {
       // вся гирлянда «дышит» одним цветом, который медленно плывёт по палитре; scale сдвигает фазу по карте
       byte arg = ph + (nx + ny) / 2 * scale / 64;
-      byte b = 30 + fxEase(arg) * 225 / 255;
-      return fxScale(ColorFromPalette(paletteArr[0], phase >> 3, 255, LINEARBLEND), b);
+      int low = s.a*60/255;
+      byte b = low + fxEase(arg) * (255-low) / 255;
+      return fxScale(styledColor(n, ((uint32_t)phase*s.b)>>10, 0), b);
     }
     case FX_WAVE_Y: {
-      byte v = fxEase(ny * k + ph);
-      return fxScale(ColorFromPalette(paletteArr[3], v, 255, LINEARBLEND), 60 + v * 195 / 255);
+      byte v = fxEase(ny * k + ph + (nx-128)*(s.b-128)/64);
+      return fxScale(styledColor(n,v,3), s.a*120/255 + v*(255-s.a*120/255)/255);
     }
     default: {   // FX_WAVE_R: кольца расходятся от центра карты (расстояние - быстрое приближение без корня)
-      int dx = abs(nx - 128), dy = abs(ny - 128);
+      int dx = abs(nx - s.a), dy = abs(ny - s.b);
       int r = min((max(dx, dy) + min(dx, dy) / 2) * 4 / 3, 255);
       byte v = fxEase(r * k - ph);
-      return fxScale(ColorFromPalette(paletteArr[6], v, 255, LINEARBLEND), 60 + v * 195 / 255);
+      return fxScale(styledColor(n,v,6), 60 + v * 195 / 255);
     }
   }
 }
 
+#include "window_fx.h"
+#include "evening_fx.h"
+
 void effects() {
   static Timer effTmr(30);
   static uint16_t countP = 0;
-  static byte countSkip = 0;
+  static uint32_t phase = 0;
   static byte prevEff = 255;
   static byte fadeCount = 0;
 
@@ -140,19 +154,30 @@ void effects() {
     else thisEffect = curEff;
 
     // эффект сменился
-    if (prevEff != curEff) {
-      prevEff = curEff;
+    if (prevEff != thisEffect) {
+      prevEff = thisEffect;
       fadeCount = 25;
     }
 
     byte scale = effAt(thisEffect).scale;
     byte speed = effAt(thisEffect).speed;
-    byte curPal = thisEffect;
+    byte curPal = thisEffect >= CUSTOM_FIRST ? 0 : thisEffect;
     if (curPal >= ACTIVE_PALETTES) curPal -= ACTIVE_PALETTES;
 
+    const FxStyle& s = styleAt(thisEffect);
+    int ax = 0, ay = 0;
+    if (isGradient(thisEffect) && s.a != 128) {
+      float angle = (s.a-128)*0.024543693f;
+      ax = (int)(cosf(angle)*256);
+      ay = (int)(sinf(angle)*256);
+    }
     int mmH = max((int)mm.h, 1);   // высота 0 (все лампы на одной линии) - деление на ноль
-    bool ext = thisEffect >= ACTIVE_PALETTES * 2;
-    if (ext && thisEffect - ACTIVE_PALETTES * 2 == FX_TWINKLE) fxTwinkle(scale, speed);
+    bool ext = thisEffect >= ACTIVE_PALETTES * 2 && thisEffect < CUSTOM_FIRST;
+    if (ext && thisEffect >= WINDOW_FIRST) {
+      if (thisEffect >= EVENING_FIRST) eveningFrame(thisEffect, scale, phase, fadeCount);
+      else windowFrame(thisEffect - WINDOW_FIRST, scale, phase, fadeCount);
+      phase += speed;
+    } else if (ext && thisEffect - ACTIVE_PALETTES * 2 == FX_TWINKLE) fxTwinkle(scale, speed);
     else for (int i = 0; i < cfg.ledAm; i++) {
       if (ext) {
         CRGB c = fxColor(thisEffect - ACTIVE_PALETTES * 2, i, scale, countP);
@@ -161,15 +186,21 @@ void effects() {
       }
       byte idx;
 
-      if (thisEffect < ACTIVE_PALETTES) {
+      if (isGradient(thisEffect)) {
         // первые ACTIVE_PALETTES эффектов - градиент
         // idx = map(xy[i][1], mm.minY, mm.maxY, 0, 255) + counter;   // прямой градиент
-        idx = countP + ((mm.w * xy[i][0] / mmH) + xy[i][1]) * scale / 100;   // диагональный градиент
+        int x = mm.w * xy[i][0] / mmH, y = xy[i][1];
+        int pos = s.a == 128 ? x+y : (ax*(x+y)+ay*(y-x))/256;
+        idx = countP + pos * scale / 100 + s.b-128;
       } else {
         // следующие - перлин нойс
-        idx = inoise8(xy[i][0] * scale / 10, xy[i][1] * scale / 10, countP);
+        int x = xy[i][0]*scale/10, y = xy[i][1]*scale/10;
+        int value = inoise8(x,y,countP);
+        if (s.b > 128) value += (inoise8(3*x,3*y,countP)-128)*(s.b-128)/160;
+        if (s.b < 128) value += (inoise8(x/2,y/2,countP)-value)*(128-s.b)/128;
+        idx = constrain(128+(value-128)*s.a/128,0,255);
       }
-      CRGB color = ColorFromPalette(paletteArr[curPal], idx, 255, LINEARBLEND);
+      CRGB color = styledColor(thisEffect,idx,curPal);
 
       // плавная смена эффекта
       // меняется за 25 фреймов

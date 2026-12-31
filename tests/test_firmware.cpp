@@ -13,6 +13,14 @@ static void resetAll() {
   for (auto& e : effs) e = Effects();
   fxDefaults(effsX);
   fire2Defaults(fire2);
+  windowFx = WindowSettings();
+  evening = EveningSettings();
+  EEevening = EEManager(evening);
+  customFx = CustomSettings();
+  EEcustom = EEManager(customFx);
+  for (auto& s : styles) s = FxStyle();
+  EEstyles = EEManager(styles);
+  EEwindow = EEManager(windowFx);
   colorOrder = ColorOrder();
   sched = Sched();   // расписание и часы
   fakeEpoch() = 0;
@@ -864,3 +872,385 @@ TEST(new_effect_cross_fade_from_old_effect) {
 #include "test_guard_cases.h"
 
 int main() { return runAllTests(); }
+
+TEST(window_geometry_and_extremes) {
+  for (int n : {100,200}) {
+    resetAll();
+    setLedAmount(n);
+    for (int i=0; i<n; ++i) {
+      xy[i][0] = (i*79)&255;
+      xy[i][1] = (i*117)&255;
+    }
+    xy[1][0] = xy[1][1] = 255;
+    recalcBounds();
+    for (int mode=0; mode<WINDOW_COUNT; ++mode) {
+      for (int scale : {0,255}) {
+        CRGB frame[200];
+        windowFrame(mode,scale,0xffffffffu,0);
+        memcpy(frame,leds,n*sizeof(CRGB));
+        std::reverse(xy,xy+n);
+        windowFrame(mode,scale,0xffffffffu,0);
+        for (int i=0;i<n;++i) CHECK(!memcmp(&frame[n-i-1],&leds[i],sizeof(CRGB)));
+        std::reverse(xy,xy+n);
+        windowFrame(mode,scale,24000,0);
+        CHECK(memcmp(frame,leds,n*sizeof(CRGB)) != 0);
+        windowFx.fx[mode].speed = scale;
+        runEffect(WINDOW_FIRST+mode);
+      }
+    }
+  }
+}
+
+TEST(window_static_low_brightness_and_limit) {
+  resetAll();
+  lineUp(100);
+  pwr.maxMa = 1800;
+  cfg.bright = 7;
+  windowFx.fx[Bulbs].speed = 0;
+  for (int f=0;f<30;++f) runEffect(WINDOW_FIRST+Bulbs);
+  CRGB frame[100];
+  memcpy(frame,leds,sizeof(frame));
+  for (int f=0;f<100;++f) {
+    runEffect(WINDOW_FIRST+Bulbs);
+    CHECK_EQ(stripObj.shown.back(),7);
+    CHECK(!memcmp(frame,leds,sizeof(frame)));
+  }
+  for (int i=0;i<100;++i) leds[i]=CRGB(255,255,255);
+  byte limit = limitedBright(255);
+  CHECK(limit < 255);
+  CHECK_EQ(limitedBright(255),limit);
+}
+
+TEST(window_web_switch_scene_and_legacy_extra) {
+  resetAll();
+  webReady();
+  pwr.maxMa = 1800;
+  for (int i=0;i<WINDOW_FIRST;++i) effAt(i).fav=false;
+  for (auto& e:windowFx.fx) CHECK(!e.fav);
+  CHECK_EQ(webPost("/api/effect",{{"n","37"},{"show","1"},{"fav","1"},{"speed","17"}}).code,200);
+  CHECK_EQ(curEff,37);
+  CHECK(EEwindow.updates>0);
+  curEff=0;
+  cfg.rndCh=false;
+  switchEff();
+  CHECK_EQ(curEff,37);
+  CHECK(sceneSave(0,"Окно",false));
+  CHECK_EQ(scenes[0].curEff,0);
+  curEff=2;
+  windowFx=WindowSettings();
+  scenesLoad();
+  CHECK(sceneLoad(0));
+  CHECK_EQ(curEff,37);
+  CHECK_EQ(effAt(37).speed,17);
+  CHECK_EQ(pwr.maxMa,1800);
+  // Прежнее дополнение GX без настроек окна
+  Fire2 old;
+  old.shape=19;
+  uint16_t a=1,b=0;
+  fletcherAdd(a,b,(const byte*)&old,sizeof(old));
+  SceneExtraHeader h={{'G','X'},1,0,sizeof(old),0,0,(uint16_t)((b<<8)|a)};
+  LittleFS.files["/x0.bin"]=std::string((char*)&h,sizeof(h))+std::string((char*)&old,sizeof(old));
+  CHECK(sceneLoad(0));
+  CHECK_EQ(fire2.shape,19);
+  CHECK_EQ(effAt(37).speed,17);
+}
+
+TEST(studio_web_atomic_and_manual_memory) {
+  resetAll();
+  for (const Args& arg : std::vector<Args>{
+      {{"preset","13"}}, {{"smooth","256"}}, {{"param1","-1"}}, {{"param2","bad"}},
+      {{"palette","fff000"}}, {{"palette","abcdef12345z"}}, {{"palette",std::string(54,'a')}}}) {
+    Args params=arg;
+    params["n"]="29";
+    params["show"]="1";
+    params["scale"]="11";
+    CHECK_EQ(webPost("/api/effect",params).code,400);
+    CHECK_EQ(effAt(29).scale,110);
+    CHECK_EQ(curEff,0);
+    CHECK_EQ(EEstyles.updates,0);
+  }
+  CHECK_EQ(webPost("/api/effect",{{"n","28"},{"preset","1"}}).code,400);
+  const std::string hex="ff0000ffff0000ff0000ffffff00ff0000ff000000ffffff";
+  Resp res=webPost("/api/effect",{{"n","0"},{"palette",hex},{"preset","12"},{"param1","0"},{"param2","255"}});
+  CHECK_EQ(res.code,200);
+  CHECK_EQ(styles[0].count,8);
+  CHECK_EQ(jnum(res,"param1"),0);
+  CHECK_EQ(jnum(res,"param2"),255);
+  CHECK(res.body.find(hex)!=std::string::npos);
+  CHECK(EEstyles.updates>0);
+  for (int p=0;p<=12;++p) {
+    res=webPost("/api/effect",{{"n","0"},{"preset",std::to_string(p)}});
+    CHECK_EQ(jnum(res,"preset"),p);
+    CHECK(res.body.find(hex)!=std::string::npos);
+    CHECK_EQ(styles[1].preset,0);
+  }
+}
+
+TEST(studio_palette_interpolation_and_cycle) {
+  resetAll();
+  for (int n : {0,11,29}) {
+    CHECK_EQ(webPost("/api/effect",{{"n",std::to_string(n)},{"preset","12"},{"palette","ff00000000ff"}}).code,200);
+    CHECK(styledColor(n,0,0)==CRGB(255,0,0));
+    CHECK(styledColor(n,n==0?128:255,0)==CRGB(0,0,255));
+    int mid=n==0?64:128;
+    CRGB c=styledColor(n,mid,0);
+    CHECK(c.r>=126 && c.r<=129 && c.b>=126 && c.b<=129);
+    styleAt(n).smooth=0;
+    for (int i=0;i<256;++i) {
+      c=styledColor(n,i,0);
+      CHECK(c==CRGB(255,0,0) || c==CRGB(0,0,255));
+    }
+  }
+}
+
+TEST(studio_all_modes_use_selected_colors) {
+  resetAll();
+  setLedAmount(200);
+  for (int i=0;i<200;++i) {
+    xy[i][0]=(i*57)&255;
+    xy[i][1]=(i*31)&255;
+  }
+  recalcBounds();
+  for (int n=0;n<EFFECT_COUNT;++n) {
+    if (n==FIRE2_EFF) continue;  // отдельный тест шести уровней
+    CHECK_EQ(webPost("/api/effect",{{"n",std::to_string(n)},{"preset","12"},{"palette","0000ff0000ff"}}).code,200);
+    for (int k : {0,128,255}) {
+      styleAt(n).a=k;
+      styleAt(n).b=255-k;
+      styleAt(n).smooth=k;
+      for (int f=0;f<32;++f) runEffect(n);
+      for (int i=0;i<200;++i) CHECK(leds[i].r==0 && leds[i].g==0);
+      if (k==128) CHECK(sumRgb(0,200)>0);
+    }
+  }
+}
+
+TEST(studio_scene_roundtrip_and_corruption) {
+  resetAll();
+  sceneMapSetup(200);
+  curEff=35;
+  pwr.maxMa=1800;
+  styles[0].preset=7;
+  styles[35].a=45;
+  styles[35].preset=12;
+  styles[35].rgb[0][0]=42;
+  CHECK(sceneSave(0,"Салют",true));
+  std::string saved=LittleFS.files["/x0.bin"];
+  LittleFS.files["/x0.bin"][sizeof(SceneExtraHeader)+sizeof(SceneWindow)+10]^=1;
+  styles[0].preset=0;
+  styles[35]=FxStyle();
+  CHECK(sceneLoad(0));
+  CHECK_EQ(styles[0].preset,0);
+  CHECK_EQ(styles[35].a,128);
+  LittleFS.files["/x0.bin"]=saved;
+  scenesLoad();
+  cfg.ledAm=10;
+  CHECK(sceneLoad(0));
+  CHECK_EQ(curEff,35);
+  CHECK_EQ(styles[0].preset,7);
+  CHECK_EQ(styles[35].a,45);
+  CHECK_EQ(styles[35].rgb[0][0],42);
+  CHECK_EQ(cfg.ledAm,200);
+  CHECK_EQ(pwr.maxMa,1800);
+  // Сцена 1.5 с прежним расширением и картой без блока палитр.
+  saved.erase(sizeof(SceneExtraHeader)+sizeof(SceneWindow),sizeof(styles)+sizeof(evening)+sizeof(customFx));
+  SceneExtraHeader h;
+  memcpy(&h,saved.data(),sizeof(h));
+  h.flags=SCENE_X_MAP;
+  uint16_t a=1,b=0;
+  fletcherAdd(a,b,(const byte*)saved.data()+sizeof(h),saved.size()-sizeof(h));
+  h.sum=(b<<8)|a;
+  memcpy(&saved[0],&h,sizeof(h));
+  LittleFS.files["/x0.bin"]=saved;
+  styles[35].a=99;
+  cfg.ledAm=10;
+  CHECK(sceneLoad(0));
+  CHECK_EQ(styles[35].a,99);
+  CHECK_EQ(cfg.ledAm,200);
+}
+
+TEST(evening_xy_order_speed_and_controls) {
+  for (int count : {100,200}) {
+    resetAll();
+    setLedAmount(count);
+    for (int i=0;i<count;++i) {
+      xy[i][0]=i*79;
+      xy[i][1]=i*133;
+    }
+    xy[1][0]=xy[1][1]=255;
+    recalcBounds();
+    for (int n=EVENING_FIRST;n<CUSTOM_FIRST;++n) {
+      CRGB frame[200];
+      eveningFrame(n,110,19000,0);
+      memcpy(frame,leds,count*sizeof(CRGB));
+      std::reverse(xy,xy+count);
+      eveningFrame(n,110,19000,0);
+      for (int i=0;i<count;++i) CHECK(frame[i]==leds[count-1-i]);
+      std::reverse(xy,xy+count);
+      eveningFrame(n,110,34000,0);
+      CHECK(memcmp(frame,leds,count*sizeof(CRGB))!=0);
+      for (int control=0; control<3; ++control) {
+        bool changed=false;
+        for (int phase : {2000,11000,26500,48500,62000}) {
+          styleAt(n)=FxStyle();
+          eveningFrame(n,110,phase,0);
+          memcpy(frame,leds,count*sizeof(CRGB));
+          if (control==0) styleAt(n).a=0;
+          if (control==1) styleAt(n).b=0;
+          eveningFrame(n,control==2 ? 0 : 110,phase,0);
+          changed |= memcmp(frame,leds,count*sizeof(CRGB))!=0;
+        }
+        CHECK(changed);
+      }
+      for (int value : {0,255}) {
+        styleAt(n).a=styleAt(n).b=value;
+        eveningFrame(n,value,0xffffffffu,0);
+        effAt(n).speed=value;
+        for (int f=0;f<30;++f) runEffect(n);
+        memcpy(frame,leds,count*sizeof(CRGB));
+        for (int f=0;f<30;++f) runEffect(n);
+        if (!value) CHECK(!memcmp(frame,leds,count*sizeof(CRGB)));
+      }
+    }
+  }
+}
+
+TEST(evening_collapsed_map_and_rebuild) {
+  resetAll();
+  for (int count : {1,100,200,1000}) {
+    setLedAmount(count);
+    for (int i=0;i<count;++i) xy[i][0]=xy[i][1]=255;
+    recalcBounds();
+    for (int n=EVENING_FIRST;n<CUSTOM_FIRST;++n) {
+      eveningFrame(n,255,0xffffffffu,0);
+      for (int i=1;i<count;++i) CHECK(leds[i]==leds[0]);
+    }
+  }
+  SkyTree tree;
+  tree.prepare();
+  CHECK_EQ(tree.longest,1);
+  lineUp(100);
+  tree.prepare();
+  CHECK(tree.longest>1);
+}
+
+TEST(evening_api_scene_and_previous_version) {
+  resetAll();
+  sceneMapSetup(100);
+  pwr.maxMa=1800;
+  for (int i=0;i<EVENING_FIRST;++i) effAt(i).fav=false;
+  for (const auto& e:evening.fx) CHECK(!e.fav);
+  CHECK_EQ(webPost("/api/effect",{{"n","47"},{"show","1"},{"speed","45"},{"scale","197"},
+      {"fav","1"},{"palette","30405088ddff"},{"preset","12"},{"param2","15"}}).code,200);
+  CHECK_EQ(curEff,47);
+  CHECK(EEevening.updates>0);
+  curEff=0;
+  switchEff();
+  CHECK_EQ(curEff,47);
+  styles[0].a=34;
+  CHECK(sceneSave(0,"Сеть",true));
+  evening=EveningSettings();
+  curEff=1;
+  cfg.ledAm=10;
+  scenesLoad();
+  CHECK(sceneLoad(0));
+  CHECK_EQ(curEff,47);
+  CHECK_EQ(effAt(47).scale,197);
+  CHECK_EQ(effAt(47).speed,45);
+  CHECK_EQ(styleAt(47).rgb[1][1],0xdd);
+  CHECK_EQ(styleAt(47).b,15);
+  CHECK_EQ(cfg.ledAm,100);
+  CHECK_EQ(pwr.maxMa,1800);
+  // Сформировать дополнение GX 1.6 с прежней картой и палитрами.
+  auto& bytes=LittleFS.files["/x0.bin"];
+  SceneExtraHeader h;
+  memcpy(&h,bytes.data(),sizeof(h));
+  bytes.erase(sizeof(h)+sizeof(SceneWindow)+sizeof(styles),sizeof(evening)+sizeof(customFx));
+  bytes[sizeof(h)+sizeof(SceneWindow)-1]=35;
+  h.flags=SCENE_X_MAP|SCENE_X_STYLES;
+  uint16_t a=1,b=0;
+  fletcherAdd(a,b,(const byte*)bytes.data()+sizeof(h),bytes.size()-sizeof(h));
+  h.sum=(b<<8)|a;
+  memcpy(&bytes[0],&h,sizeof(h));
+  styleAt(47).b=222;
+  styles[0].a=11;
+  cfg.ledAm=10;
+  CHECK(sceneLoad(0));
+  CHECK_EQ(curEff,35);
+  CHECK_EQ(cfg.ledAm,100);
+  CHECK_EQ(styles[0].a,34);
+  CHECK_EQ(styleAt(47).b,222);
+}
+
+TEST(custom_slots_and_reset_scopes) {
+  resetAll();
+  sceneMapSetup(100);
+  pwr.maxMa=1800;
+  cfg.bright=127;
+  cfg.power=false;
+  setAutoSwitch(true);
+  setOffTimer(true);
+  setPeriod(8);
+  setOffMinutes(15);
+  CHECK_EQ(webPost("/api/reset",{{"scope","bad"}}).code,400);
+  CHECK_EQ(webPost("/api/reset",{{"scope","effect"}}).code,400);
+  CHECK_EQ(webPost("/api/effect",{{"n","48"},{"scale","209"},{"palette","123456789abc"}}).code,200);
+  CHECK_EQ(webPost("/api/effect",{{"n","49"},{"show","1"},{"speed","20"},{"fav","1"}}).code,200);
+  CHECK_EQ(effAt(0).scale,50);
+  CHECK_EQ(effAt(11).speed,150);
+  CHECK_EQ(styleAt(48).preset,12);
+  CHECK_EQ(styleAt(49).rgb[0][0],255);
+  CHECK(EEcustom.updates>0);
+  CHECK(sceneSave(0,"Тест",true));
+  CHECK_EQ(webPost("/api/reset",{{"scope","settings"}}).code,200);
+  CHECK(!cfg.power && !cfg.autoCh && !cfg.turnOff);
+  CHECK_EQ(cfg.offTmr,60);
+  CHECK_EQ(cfg.prdCh,1);
+  CHECK_EQ(cfg.bright,100);
+  CHECK_EQ(cfg.ledAm,100);
+  CHECK_EQ(pwr.maxMa,1800);
+  CHECK_EQ(effAt(48).scale,209);
+  effAt(25).fav=false;
+  effAt(25).scale=234;
+  effAt(25).speed=10;
+  styleAt(25).b=18;
+  CHECK_EQ(webPost("/api/reset",{{"scope","effect"},{"n","25"}}).code,200);
+  CHECK_EQ(effAt(25).scale,10);
+  CHECK_EQ(effAt(25).speed,140);
+  CHECK_EQ(styleAt(25).b,128);
+  CHECK(!effAt(25).fav);
+  CHECK_EQ(effAt(49).speed,20);
+  fire2.sparks=0;
+  evening.fx[0].speed=2;
+  cfg.bright=126;
+  CHECK_EQ(webPost("/api/reset",{{"scope","effects"}}).code,200);
+  CHECK_EQ(cfg.bright,126);
+  CHECK_EQ(fire2.sparks,80);
+  CHECK_EQ(effAt(38).speed,96);
+  CHECK(effAt(25).fav && !effAt(49).fav);
+  CHECK_EQ(effAt(48).scale,50);
+  curEff=0;
+  scenesLoad();
+  CHECK(sceneLoad(0));
+  CHECK_EQ(curEff,49);
+  CHECK_EQ(effAt(49).speed,20);
+  CHECK_EQ(styleAt(48).rgb[0][0],0x12);
+  CHECK_EQ(effAt(48).scale,209);
+  // Сцена 1.7 не должна менять пользовательские варианты.
+  auto& bytes=LittleFS.files["/x0.bin"];
+  SceneExtraHeader h;
+  memcpy(&h,bytes.data(),sizeof(h));
+  bytes.erase(sizeof(h)+sizeof(SceneWindow)+sizeof(styles)+sizeof(evening),sizeof(customFx));
+  bytes[sizeof(h)+sizeof(SceneWindow)-1]=47;
+  h.flags &= ~SCENE_X_CUSTOM;
+  uint16_t a=1,b=0;
+  fletcherAdd(a,b,(const byte*)bytes.data()+sizeof(h),bytes.size()-sizeof(h));
+  h.sum=(b<<8)|a;
+  memcpy(&bytes[0],&h,sizeof(h));
+  effAt(48).scale=33;
+  cfg.ledAm=10;
+  CHECK(sceneLoad(0));
+  CHECK_EQ(curEff,47);
+  CHECK_EQ(cfg.ledAm,100);
+  CHECK_EQ(effAt(48).scale,33);
+}

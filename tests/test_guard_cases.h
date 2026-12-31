@@ -78,6 +78,8 @@ static std::vector<GuardRoute> guardedRoutes() {
       {HTTP_GET, "/api/state", {}},
       {HTTP_POST, "/api/set", {{"bright", "77"}}},
       {HTTP_POST, "/api/next", {}},
+      {HTTP_POST, "/api/favorites", {{"fav", "1"}}},
+      {HTTP_POST, "/api/reset", {{"scope", "effects"}}},
       {HTTP_GET, "/api/effect", {{"n", "3"}}},
       {HTTP_POST, "/api/effect", {{"n", "3"}, {"scale", "9"}}},
       {HTTP_GET, "/api/scenes", {}},

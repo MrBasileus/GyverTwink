@@ -12,9 +12,15 @@
 // Эффекты 0..21 - палитры (градиент и шум), 22.. - новые (effects.ino). Новые эффекты хранят настройки в отдельном блоке EEPROM
 // в конце (effsX): блок effs[22] менять нельзя, иначе сдвинутся адреса и сбросится калибровка.
 #define EXT_EFFECTS 6
-// «Огонь v2» (последний эффект) хранит настройки в своём блоке EEPROM (fire2): блок effsX не растёт, иначе сдвинутся расписание и токен
+// «Огонь v2» хранит настройки в своём блоке EEPROM (fire2): блок effsX не растёт, иначе сдвинутся расписание и токен
 #define FIRE2_EFF (ACTIVE_PALETTES * 2 + EXT_EFFECTS)
-#define EFFECT_COUNT (FIRE2_EFF + 1)
+#define WINDOW_FIRST (FIRE2_EFF + 1)
+#define WINDOW_COUNT 9
+#define EVENING_FIRST (WINDOW_FIRST + WINDOW_COUNT)
+#define EVENING_COUNT 10
+#define CUSTOM_FIRST (EVENING_FIRST + EVENING_COUNT)
+#define EFFECT_COUNT (CUSTOM_FIRST + 2)
+inline bool isGradient(byte n) { return n < ACTIVE_PALETTES || n == CUSTOM_FIRST; }
 
 struct Cfg {
   uint16_t ledAm = 50;
@@ -75,8 +81,64 @@ extern Effects effs[ACTIVE_PALETTES * 2];
 extern Effects effsX[EXT_EFFECTS];
 extern Fire2 fire2;
 
+// Отдельный хвост EEPROM. Новые режимы не меняют старое избранное.
+struct WindowSettings {
+  Effects fx[WINDOW_COUNT];
+  WindowSettings() {
+    for (auto& e : fx) {
+      e.fav = false;
+      e.scale = 110;
+      e.speed = 96;
+    }
+  }
+};
+extern WindowSettings windowFx;
+
+// 0 — родные цвета, 1..11 — FastLED, 12 — собственные точки RGB.
+// Храним ручной вариант и при временном выборе готовой палитры.
+struct FxStyle {
+  byte preset = 0, count = 3, smooth = 255, a = 128, b = 128;
+  byte rgb[8][3] = {{255, 96, 12}, {255, 195, 72}, {156, 39, 93}};
+};
+static_assert(sizeof(FxStyle) == 29, "формат стилей");
+// Первые 38 палитр остаются на адресах 1.6 вместе с ключом P.
+extern FxStyle styles[EVENING_FIRST];
+struct EveningSettings {
+  Effects fx[EVENING_COUNT];
+  FxStyle colors[EVENING_COUNT];
+  EveningSettings() {
+    for (auto& e : fx) {
+      e.fav = false;
+      e.speed = 96;
+      e.scale = 110;
+    }
+  }
+};
+static_assert(sizeof(EveningSettings) == 320, "формат вечерних эффектов");
+extern EveningSettings evening;
+struct CustomSettings {
+  Effects fx[2];
+  FxStyle colors[2];
+  CustomSettings() {
+    for (auto& e : fx) e.fav = false;
+    for (auto& s : colors) s.preset = 12;
+  }
+};
+static_assert(sizeof(CustomSettings) == 64, "формат пользовательских вариантов");
+extern CustomSettings customFx;
+#define SCENE_X_CUSTOM 8
+inline FxStyle& styleAt(byte n) {
+  if (n >= CUSTOM_FIRST) return customFx.colors[n-CUSTOM_FIRST];
+  return n < EVENING_FIRST ? styles[n] : evening.colors[n - EVENING_FIRST];
+}
+#define SCENE_X_EVENING 4
+#define SCENE_X_STYLES 2
+
 // настройки эффекта по общему номеру 0..EFFECT_COUNT-1
 inline Effects& effAt(byte n) {
+  if (n >= CUSTOM_FIRST && n < EFFECT_COUNT) return customFx.fx[n-CUSTOM_FIRST];
+  if (n >= EVENING_FIRST && n < CUSTOM_FIRST) return evening.fx[n - EVENING_FIRST];
+  if (n >= WINDOW_FIRST && n < EVENING_FIRST) return windowFx.fx[n - WINDOW_FIRST];
   if (n >= FIRE2_EFF) return fire2.e;
   return n < ACTIVE_PALETTES * 2 ? effs[n] : effsX[n - ACTIVE_PALETTES * 2];
 }
@@ -162,7 +224,7 @@ static_assert(sizeof(SceneV1) == 1 + SCENE_NAME_LEN + 1 + 5 + 3 * ACTIVE_PALETTE
 
 // дополнения сцены - отдельный файл на слот /x<слот>.bin (scenes.ino): настройки «Огня v2» и, если выбрано при сохранении,
 // схема светодиодов (число светодиодов, границы карты и координаты). Основной файл сцен при этом не меняется.
-// После заголовка идут: Fire2 (fireSize байт, если fireSize > 0), затем при flags & 1 - MM и n пар координат.
+// После заголовка идут fireSize байт (Fire2 либо SceneWindow), стили при flags & 2, EveningSettings при flags & 4 и карта при flags & 1.
 #define SCENE_X_VERSION 1
 #define SCENE_X_MAP 1
 struct SceneExtraHeader {

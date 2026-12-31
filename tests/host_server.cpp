@@ -23,6 +23,8 @@ int main(int argc, char** argv) {
   stripObj.setLeds(leds, LED_MAX);
   fxDefaults(effsX);   // как в setup() прошивки
   fire2Defaults(fire2);
+  // UDP-стенд считает команды по разности номеров, поэтому проходит весь круг.
+  if (!std::getenv("GT_WEB_PORT")) for (int n=WINDOW_FIRST; n<EFFECT_COUNT; ++n) effAt(n).fav = true;
   webBegin();
   fcntl(0, F_SETFL, fcntl(0, F_GETFL, 0) | O_NONBLOCK);   // команды тестов по stdin (например BUTTON3 - три нажатия кнопки)
   std::string cmdBuf;

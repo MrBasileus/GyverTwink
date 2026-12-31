@@ -2,25 +2,58 @@
 // Веб-интерфейс GyverTwink. Один файл без зависимостей: страница вшита в прошивку (gzip),
 // интернет не нужен. API описан в docs/WEB_API.md. Исходники: web/, сборка: tools/gen_web.py.
 
+const PALETTE_NAMES = ['Вечеринка','Радуга','Полосы','Закат','Синий и красный','Тёплая','Холодная','Жар','Розовая','Киберпанк','Красный и белый'];
 const EFFECT_NAMES = [
-  'Party_grad', 'Raibow_grad', 'Stripe_grad', 'Sunset_grad', 'Pepsi_grad', 'Warm_grad',
-  'Cold_grad', 'Hot_grad', 'Pink_grad', 'Cyber_grad', 'RedWhite_grad',
-  'Party_noise', 'Raibow_noise', 'Stripe_noise', 'Sunset_noise', 'Pepsi_noise', 'Warm_noise',
-  'Cold_noise', 'Hot_noise', 'Pink_noise', 'Cyber_noise', 'RedWhite_noise',
+  ...PALETTE_NAMES.map(name => 'Градиент · ' + name),
+  ...PALETTE_NAMES.map(name => 'Шум · ' + name),
   // новые эффекты (номера с ACTIVE_PALETTES * 2 в прошивке; страница вшита в прошивку, поэтому списки всегда совпадают)
   'Звёзды', 'Бегущие огни', 'Огонь', 'Дыхание', 'Волны по высоте', 'Волны от центра',
-  'Огонь v2',
+  'Огонь v2', 'Снегопад', 'Северное сияние', 'Золотая пыль', 'Винтажные лампы накаливания',
+  'Метеоритный дождь', 'Шампанское', 'Фейерверк', 'Лавовая лампа', 'Капли на стекле',
+  'Светлячки',
+  'Свечи',
+  'Каустика',
+  'Звёздное небо',
+  'Новогодняя классика',
+  'Космическая туманность',
+  'Морозные узоры',
+  'Камин',
+  'Синхронизация светлячков',
+  'Нейронная сеть',
+  'Градиент · Пользовательский', 'Шум · Пользовательский',
+
 ];
 
 // что значат масштаб и скорость у новых эффектов (у первых 22 - масштаб узора и скорость течения)
 const EFFECT_HINTS = {
+  38: 'Масштаб — число блуждающих огоньков. Скорость 0 останавливает движение.',
+  39: 'Масштаб — размер групп свечей, реагирующих на ветер. Скорость 0 останавливает движение.',
+  40: 'Масштаб — густота световой сетки на воде. Скорость 0 останавливает движение.',
+  41: 'Масштаб — плотность звёзд. При нулевой частоте метеоров не будет. Скорость 0 останавливает движение.',
+  42: 'Масштаб — размер групп цветных ламп. Скорость 0 останавливает движение.',
+  43: 'Масштаб — размер облаков вокруг центра карты. Скорость 0 останавливает движение.',
+  44: 'Масштаб — ветвистость узоров на стекле. Скорость 0 останавливает движение.',
+  45: 'Масштаб — ширина тёплых отблесков. Скорость 0 останавливает движение.',
+  46: 'Масштаб — размер синхронно вспыхивающих групп. Скорость 0 останавливает движение.',
+  47: 'Масштаб — частота импульсов между соседями на карте. Скорость 0 останавливает движение.',
+
+  29: 'Масштаб — плотность снежинок. Падают к большим Y. Скорость от 0 (стоп) до 255.',
+  30: 'Масштаб — изгиб зелёных и фиолетовых полос. Скорость от 0 (стоп) до 255.',
+  31: 'Масштаб — число золотых огоньков. Скорость от 0 (стоп) до 255.',
+  32: 'Масштаб — глубина медленного изменения накала. Скорость от 0 (стоп) до 255.',
+  33: 'Масштаб — число диагональных следов. Скорость от 0 (стоп) до 255.',
+  34: 'Масштаб — число всплывающих пузырьков. Скорость от 0 (стоп) до 255.',
+  35: 'Масштаб — число перекрывающихся залпов. Скорость от 0 (стоп) до 255.',
+  36: 'Масштаб — размер сливающихся пятен. Скорость от 0 (стоп) до 255.',
+  37: 'Масштаб — число расходящихся волн. Скорость от 0 (стоп) до 255.',
+
   22: 'Масштаб — сколько искр одновременно, скорость — как быстро они гаснут.',
   23: 'Масштаб — сколько бегущих огней на карте, скорость — как быстро бегут (ниже 128 — в обратную сторону).',
   24: 'Масштаб — размер языков пламени (они вытянуты вверх), скорость — как быстро они поднимаются (ниже 128 — пламя течёт вниз). Низ гирлянды — там, где Y на карте больше.',
   25: 'Масштаб — разница фаз по карте (0 — все дышат одновременно), скорость — частота дыхания.',
   26: 'Масштаб — сколько волн по высоте, скорость — как быстро они идут (ниже 128 — в обратную сторону).',
   27: 'Масштаб — сколько колец от центра карты, скорость — как быстро они расходятся (ниже 128 — к центру).',
-  28: 'Огонь с настройками формы и цвета. Масштаб и скорость — как у «Огня». Колпак — насколько пламя гаснет к краям и вверху, искры — вылетающие угольки над пламенем (цвета самого горячего уровня), трепет — мелкая быстрая дрожь. Ниже — цвета шести уровней жара. Эти настройки хранятся на гирлянде отдельно и в сцены не входят.',
+  28: 'Огонь с настройками формы и цвета. Масштаб и скорость — как у «Огня». Колпак — насколько пламя гаснет к краям и вверху, искры — вылетающие угольки над пламенем (цвета самого горячего уровня), трепет — мелкая быстрая дрожь. Ниже — цвета шести уровней жара. Настройки и цвета сохраняются в сценах.',
 };
 
 const $ = (id) => document.getElementById(id);
@@ -174,12 +207,12 @@ function render(force) {
   p.textContent = st.power ? 'Включено' : 'Выключено';
   p.classList.toggle('off', !st.power);
   setVal('bright', st.bright, force);
-  $('bright-val').textContent = $('bright').value;
+  syncExact('bright');
   setVal('auto', st.auto, force);
   setVal('rnd', st.rnd, force);
   $('period').max = Math.max(10, st.period);
   setVal('period', st.period, force);
-  $('period-val').textContent = $('period').value;
+  syncExact('period');
   setVal('offOn', st.offOn, force);
   setVal('offMin', st.offMin, force);
   $('ledAm').max = st.ledMax;
@@ -228,7 +261,7 @@ function initControl() {
     trackBusy(el);
     const send = debounced((v) => setParams({ [key]: v }), 70);
     el.addEventListener('input', () => {
-      $(id + '-val').textContent = el.value;
+      syncExact(id);
       send(el.value);
     });
   }
@@ -252,25 +285,228 @@ let selEff = -1;
 function markCurrentEffect() {
   if (!st) return;
   for (const b of document.querySelectorAll('#effList button')) {
-    b.classList.toggle('cur', Number(b.dataset.n) === st.cur);
+    const n = Number(b.dataset.n);
+    b.classList.toggle('cur', n === st.cur);
+    b.classList.toggle('fav', st.favorites[n] === '1');
+  }
+  const count = st.favorites.split('1').length - 1;
+  $('favCount').textContent = count ? '★ В избранном ' + count + ' из ' + st.count + ' · ▶ Сейчас играет'
+    : 'Избранное пусто. Автосмена и «Следующий» оставят текущий эффект.';
+  if (selEff >= 0) $('effFav').checked = st.favorites[selEff] === '1';
+  for (const group of document.querySelectorAll('#effList details')) {
+    const total = group.querySelectorAll('button').length;
+    group.querySelector('summary span').textContent = ' ' + group.querySelectorAll('.fav').length + '/' + total;
   }
 }
 
+const STYLE_LABELS = [
+  ['Яркость искр', 'Послесвечение'], ['Ширина огней', 'Перелив цвета'],
+  ['Высота пламени', 'Контраст жара'], ['Фон', 'Перелив цвета'],
+  ['Фон', 'Наклон волн'], ['Центр X', 'Центр Y'], null,
+  ['Размер снежинок', 'Ветер'], ['Амплитуда', 'Ширина полос'],
+  ['Размер пылинок', 'Разброс'], ['Теплота света', 'Накал'],
+  ['Длина хвоста', 'Ширина следа'], ['Размер пузырьков', 'Покачивание'],
+  ['Радиус залпа', 'Оседание искр'], ['Размах по X', 'Размах по Y'],
+  ['Толщина колец', 'Радиус волн'],
+  ['Размер ореола', 'Глубина пульса'],
+  ['Трепет', 'Сила сквозняка'],
+  ['Ширина бликов', 'Искажение'],
+  ['Мерцание', 'Частота метеоров'],
+  ['Плавность накала', 'Фон'],
+  ['Закрутка', 'Звёздная пыль'],
+  ['Толщина инея', 'Время таяния'],
+  ['Высота отблесков', 'Порывы'],
+  ['Связь', 'Послесвечение'],
+  ['Длина импульса', 'Фон сети'],
+
+];
+const isGradient = n => n < 11 || n === 48;
+const styleLabels = n => isGradient(n) ? ['Поворот', 'Сдвиг цвета'] : n < 22 || n === 49 ? ['Контраст', 'Детализация'] : STYLE_LABELS[n-22];
+let stops = [], samples = [];
+
+// Значение в поле совпадает с параметром API. Производные единицы видны под подписью.
+function syncExact(id) {
+  const slider = $(id), field = $(id+'-val');
+  if (document.activeElement !== field) field.value = slider.value;
+  if (id === 'param1' || id === 'param2') {
+    const display = styleValue(id, slider.value);
+    $(id+'Label').dataset.units = display === slider.value ? '' : display;
+  }
+}
+
+function initExact() {
+  for (const slider of document.querySelectorAll('input[type=range]')) {
+    const id = slider.id, field = $(id+'-val');
+    const label = slider.labels[0];
+    if (!label.id) label.id = id+'Label';
+    field.setAttribute('aria-labelledby',label.id);
+    field.min = slider.min;
+    field.max = id === 'period' ? '255' : slider.max;
+    field.addEventListener('keydown', e => {
+      if (e.key === 'Escape') field.value = slider.value;
+      if (e.key === 'Enter' || e.key === 'Escape') {
+        e.preventDefault();
+        field.blur();
+      }
+    });
+    field.addEventListener('blur', () => {
+      if (!field.value || !field.validity.valid) {
+        field.value = slider.value;
+        toast('Введите целое число от '+field.min+' до '+field.max);
+        return;
+      }
+      const value = field.valueAsNumber;
+      field.value = String(value);
+      if (value === slider.valueAsNumber) return;
+      if (id === 'period') slider.max = Math.max(10,value);
+      slider.value = field.value;
+      slider.dispatchEvent(new Event('input',{bubbles:true}));
+      slider.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+  }
+}
+
+function styleValue(key, value) {
+  if (key === 'param1' && isGradient(selEff)) return Math.round((value-128)*360/256) + '°';
+  if (key === 'param2' && selEff === 29) return String(value-96);
+  return value;
+}
+
+function drawPalette() {
+  const manual = $('preset').value === '12';
+  const colors = manual ? stops.slice() : samples.slice();
+  if (colors.length && (isGradient(selEff) || selEff === 23 || selEff === 25)) colors.push(colors[0]);
+  $('paletteBar').hidden = !colors.length;
+  $('paletteManual').hidden = !manual;
+  $('paletteCopy').hidden = manual || !colors.length;
+  $('smoothRow').hidden = !manual && !$('preset').selectedIndex && selEff >= 24 && selEff < 48 && ![25,26,27].includes(selEff);
+  if (!colors.length) return;
+  const width = Number($('smooth').value)/255;
+  const step = 100/(colors.length-1);
+  const bands = colors.map((c,i) => c+' '+Math.max(0,(i-(1-width)/2)*step)+'% '+Math.min(100,(i+(1-width)/2)*step)+'%');
+  $('paletteBar').style.background = 'linear-gradient(to right,'+bands.join(',')+')';
+}
+
+function renderStops() {
+  const box = $('stops');
+  box.replaceChildren();
+  stops.forEach((color,i) => {
+    const row = document.createElement('div');
+    const pick = document.createElement('input');
+    pick.type = 'color';
+    pick.value = color;
+    pick.setAttribute('aria-label','Цвет '+(i+1));
+    const code = document.createElement('span');
+    code.textContent = color;
+    pick.oninput = () => {
+      stops[i] = code.textContent = pick.value;
+      drawPalette();
+    };
+    pick.onchange = saveStops;
+    row.append(pick,code);
+    for (const [label,title,delta] of [['↑','Выше',-1],['↓','Ниже',1],['×','Удалить',0]]) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = label;
+      btn.setAttribute('aria-label',title+' · цвет '+(i+1));
+      btn.disabled = delta ? !stops[i+delta] : stops.length <= 2;
+      btn.onclick = () => {
+        if (delta) [stops[i],stops[i+delta]] = [stops[i+delta],stops[i]];
+        else stops.splice(i,1);
+        saveStops();
+      };
+      row.appendChild(btn);
+    }
+    box.appendChild(row);
+  });
+  $('addStop').disabled = stops.length >= 8;
+  drawPalette();
+}
+
+function saveStops() {
+  $('preset').value = '12';
+  renderStops();
+  editEffect({preset:12, palette:stops.map(c=>c.slice(1)).join('')});
+}
+
+function fillStyle(e) {
+  $('styleBox').hidden = e.n === 28;
+  if (e.n === 28) return;
+  const labels = styleLabels(e.n);
+  $('param1Label').textContent = e.n === 32 && e.preset ? 'Сдвиг цвета' : labels[0];
+  $('param2Label').textContent = labels[1];
+  for (const key of ['param1','param2','smooth']) {
+    $(key).value = e[key];
+    syncExact(key);
+  }
+  $('preset').value = e.preset;
+  stops = e.palette.match(/.{6}/g).map(c=>'#'+c);
+  samples = (e.samples.match(/.{6}/g)||[]).map(c=>'#'+c);
+  renderStops();
+}
+
+function initStyle() {
+  const names = ['Родные цвета',...PALETTE_NAMES,'Своя палитра'];
+  names.forEach((name,i)=>$('preset').add(new Option(name,i)));
+  $('preset').onchange = () => {
+    drawPalette();
+    editEffect({preset:$('preset').value});
+  };
+  $('addStop').onclick = () => { stops.push('#ffce80'); saveStops(); };
+  $('paletteCopy').onclick = () => {
+    if (!window.confirm('Заменить ручную палитру восемью образцами текущих цветов?')) return;
+    stops = samples.filter((_,i)=>i%2===0);
+    saveStops();
+  };
+  $('styleReset').onclick = () => resetDefaults('effect', 'Сбросить масштаб, скорость, форму и цвета этого эффекта? Ручные цвета заменятся исходными. Избранное сохранится.');
+  $('resetEffects').onclick = () => resetDefaults('effects', 'Сбросить все 50 эффектов, включая ручные палитры и избранное? Сцены сохранятся.');
+  $('resetSettings').onclick = () => resetDefaults('settings', 'Установить яркость 100 из 255, отключить автосмену, случайный порядок и таймер, вернуть интервалы 1 и 60 минут? Лента, карта и лимит тока сохранятся.');
+}
+
+// Последовательная отправка сохраняет порядок быстрых правок и выбора эффекта.
+const pendingEdits = new Set();
+function delayedEdit(fn) {
+  let timer;
+  const flush = () => {
+    clearTimeout(timer);
+    pendingEdits.delete(flush);
+    fn(...last);
+  };
+  let last;
+  return (...args) => {
+    last = args;
+    clearTimeout(timer);
+    pendingEdits.add(flush);
+    timer = setTimeout(flush,70);
+  };
+}
+function flushEdits() {
+  for (const flush of pendingEdits) flush();
+  return effectQueue;
+}
+let effectQueue = Promise.resolve();
+function postEffect(params) {
+  const task = effectQueue.then(()=>api.post('/api/effect',params));
+  effectQueue = task.catch(()=>{});
+  return task;
+}
+
 function fillEffect(e) {
+  fillStyle(e);
   $('effName').textContent = e.n + '. ' + EFFECT_NAMES[e.n];
-  $('effHint').textContent = EFFECT_HINTS[e.n] || '';
+  $('effHint').textContent = EFFECT_HINTS[e.n] || 'Скорость 128 останавливает движение. По разные стороны от центра направление меняется. Цвета и настройки сохраняются отдельно для каждого варианта.';
   $('effFav').checked = !!e.fav;
   $('effScale').value = e.scale;
-  $('effScale-val').textContent = e.scale;
+  syncExact('effScale');
   $('effSpeed').value = e.speed;
-  $('effSpeed-val').textContent = e.speed;
+  syncExact('effSpeed');
   const fire2 = e.shape !== undefined;   // у «Огня v2» есть ещё четыре настройки формы
   $('fire2Box').hidden = !fire2;
   if (fire2) {
     for (const [id, key] of FIRE2_SLIDERS) {
       if (busy.has(id)) continue;
       $(id).value = e[key];
-      $(id + '-val').textContent = e[key];
+      syncExact(id);
     }
     fire2Cols = hexToCols(e.cols);
     fire2Draw();
@@ -299,7 +535,7 @@ function fire2Draw() {
   ['effR', 'effG', 'effB'].forEach((id, c) => {
     if (busy.has(id)) return;
     $(id).value = fire2Cols[fire2Level][c];
-    $(id + '-val').textContent = fire2Cols[fire2Level][c];
+    syncExact(id);
   });
   $('fire2LevelName').textContent = 'Уровень ' + (fire2Level + 1) + ' из ' + FIRE2_LEVELS + (fire2Level === 0 ? ' (самый холодный)' : fire2Level === FIRE2_LEVELS - 1 ? ' (самый горячий)' : '');
 }
@@ -307,29 +543,81 @@ function fire2Draw() {
 const FIRE2_SLIDERS = [['effShape', 'shape'], ['effSparks', 'sparks'], ['effFlicker', 'flicker']];
 
 async function selectEffect(n) {
+  flushEdits();
   selEff = n;
   for (const b of document.querySelectorAll('#effList button')) b.classList.toggle('sel', Number(b.dataset.n) === n);
-  $('effEditor').hidden = false;
+  $('effEditor').hidden = true;
   try {
     // show=1: прошивка делает этот эффект текущим
-    fillEffect(await api.post('/api/effect', { n, show: 1 }));
+    const e = await postEffect({ n, show: 1 });
+    if (selEff === n) { fillEffect(e); $('effEditor').hidden = false; }
   } catch (e) {
     toast(e.message);
   }
 }
 
-async function editEffect(params) {
-  if (selEff < 0) return;
+async function editEffect(params, n = selEff) {
+  if (n < 0) return;
   try {
-    const e = await api.post('/api/effect', Object.assign({ n: selEff, show: 1 }, params));
-    if (!['effScale', 'effSpeed', 'effShape', 'effSparks', 'effFlicker', 'effR', 'effG', 'effB'].some((id) => busy.has(id))) fillEffect(e);
+    const e = await postEffect({ n, show: Number(n === selEff), ...params });
+    if (st && params.fav !== undefined) {
+      st.favorites = st.favorites.slice(0,n) + e.fav + st.favorites.slice(n+1);
+      markCurrentEffect();
+    }
+    if (e.n !== selEff) return;
+    if (!['param1','param2','smooth','effScale', 'effSpeed', 'effShape', 'effSparks', 'effFlicker', 'effR', 'effG', 'effB'].some((id) => busy.has(id))) fillEffect(e);
   } catch (e) {
     toast(e.message);
   }
+}
+
+async function resetDefaults(scope, message) {
+  if (!confirm(message)) return;
+  const n = selEff;
+  try {
+    await flushEdits();
+    const result = await api.post('/api/reset', scope === 'effect' ? {scope,n} : {scope});
+    if (scope === 'effect') {
+      if (selEff === n) fillEffect(result);
+    } else {
+      st = result;
+      render(true);
+      if (scope === 'effects' && n >= 0) {
+        const e = await api.get('/api/effect', {n});
+        if (selEff === n) fillEffect(e);
+      }
+    }
+    toast('Исходные значения восстановлены');
+  } catch (e) { toast(e.message); }
+}
+
+async function setFavorites(fav) {
+  if (!confirm(fav ? 'Добавить все эффекты в избранное?' : 'Очистить избранное? Автосмена и «Следующий» останутся на текущем эффекте, пока вы не выберете избранные.')) return;
+  flushEdits();
+  const task = effectQueue.then(() => api.post('/api/favorites', {fav}));
+  effectQueue = task.catch(()=>{});
+  try {
+    st = await task;
+    markCurrentEffect();
+  } catch (e) { toast(e.message); refresh(); }
 }
 
 function initEffects() {
+  $('favAll').onclick = () => setFavorites(1);
+  $('favClear').onclick = () => setFavorites(0);
+  initStyle();
   const list = $('effList');
+  const groups = ['Градиент', 'Шум'].map((title) => {
+    const item = document.createElement('li');
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = title;
+    summary.appendChild(document.createElement('span'));
+    details.appendChild(summary);
+    item.appendChild(details);
+    list.appendChild(item);
+    return details;
+  });
   EFFECT_NAMES.forEach((name, n) => {
     const li = document.createElement('li');
     const b = document.createElement('button');
@@ -337,26 +625,26 @@ function initEffects() {
     b.dataset.n = n;
     b.textContent = n + '. ' + name;
     b.addEventListener('click', () => selectEffect(n));
-    li.appendChild(b);
-    list.appendChild(li);
+    if (n >= 48) {
+      b.textContent = 'Пользовательский';
+      groups[n-48].appendChild(b);
+    } else if (n < 22) {
+      b.textContent = n + '. ' + PALETTE_NAMES[n%11];
+      groups[Math.floor(n / 11)].appendChild(b);
+    } else {
+      li.appendChild(b);
+      list.appendChild(li);
+    }
   });
   $('effFav').addEventListener('change', () => editEffect({ fav: $('effFav').checked ? 1 : 0 }));
-  for (const [id, key] of [['effScale', 'scale'], ['effSpeed', 'speed']]) {
+  for (const [id, key] of [['effScale', 'scale'], ['effSpeed', 'speed'], ['param1','param1'], ['param2','param2'], ['smooth','smooth'], ...FIRE2_SLIDERS]) {
     const el = $(id);
     trackBusy(el);
-    const send = debounced((v) => editEffect({ [key]: v }), 70);
+    const send = delayedEdit((n,v) => editEffect({ [key]: v }, n));
     el.addEventListener('input', () => {
-      $(id + '-val').textContent = el.value;
-      send(el.value);
-    });
-  }
-  for (const [id, key] of FIRE2_SLIDERS) {
-    const el = $(id);
-    trackBusy(el);
-    const send = debounced((v) => editEffect({ [key]: v }), 70);
-    el.addEventListener('input', () => {
-      $(id + '-val').textContent = el.value;
-      send(el.value);
+      syncExact(id);
+      if (key === 'smooth') drawPalette();
+      send(selEff,el.value);
     });
   }
   $('fire2Reset').addEventListener('click', async () => {
@@ -374,13 +662,13 @@ function initEffects() {
     lvBox.appendChild(b);
   }
   // отправка с задержкой у каждого уровня своя: быстрый переход на другой уровень не должен терять последнее движение предыдущего
-  const sendCol = Array.from({ length: FIRE2_LEVELS }, () => debounced((lv, r, g, b) => editEffect({ lv, r, g, b }), 60));
+  const sendCol = Array.from({ length: FIRE2_LEVELS }, () => delayedEdit((lv, r, g, b) => editEffect({ lv, r, g, b }, 28)));
   ['effR', 'effG', 'effB'].forEach((id, c) => {
     const el = $(id);
     trackBusy(el);
     el.addEventListener('input', () => {
       fire2Cols[fire2Level][c] = Number(el.value);
-      $(id + '-val').textContent = el.value;
+      syncExact(id);
       fire2Draw();
       const col = fire2Cols[fire2Level];
       sendCol[fire2Level](fire2Level, col[0], col[1], col[2]);
@@ -444,6 +732,7 @@ async function loadScenes() {
 
 async function sceneSave(slot, name) {
   try {
+    await flushEdits();
     sceneData = await api.post('/api/scenes/save', { slot, name, map: $('sceneMap').checked ? 1 : 0 });
     renderScenes();
     toast('Сохранено: ' + name, true);
@@ -454,7 +743,14 @@ async function sceneSave(slot, name) {
 
 async function sceneLoad(s) {
   try {
+    await flushEdits();
     st = await api.post('/api/scenes/load', { slot: s.i });
+    const n = selEff = st.cur;
+    $('effEditor').hidden = true;
+    for (const b of document.querySelectorAll('#effList button')) b.classList.toggle('sel', Number(b.dataset.n) === n);
+    api.get('/api/effect', { n }).then(e => {
+      if (selEff === n) { fillEffect(e); $('effEditor').hidden = false; }
+    }).catch(err => toast(err.message));
     render(true);
     if (s.map) {
       // сцена вернула и схему светодиодов: карта на странице больше не та (правки, не записанные на гирлянду, отбрасываются)
@@ -2007,6 +2303,7 @@ function initApp() {
 function init() {
   initApp();
   initTabs();
+  initExact();
   initControl();
   initEffects();
   initScenes();

@@ -4,7 +4,7 @@
 #include "host_stubs.h"
 
 #define LED_MAX 1000
-#define EEPROM_SIZE 2560
+#define EEPROM_SIZE 3840
 #define POWER_LIMIT_MA 0
 #define POWER_VOLTS 5
 #define FW_VERSION "host"
@@ -35,6 +35,14 @@ Pwr pwr;
 Effects effs[ACTIVE_PALETTES * 2];
 Effects effsX[EXT_EFFECTS];
 Fire2 fire2;
+WindowSettings windowFx;
+EEManager EEwindow(windowFx);
+EveningSettings evening;
+EEManager EEevening(evening);
+CustomSettings customFx;
+EEManager EEcustom(customFx);
+FxStyle styles[EVENING_FIRST];
+EEManager EEstyles(styles);
 ColorOrder colorOrder;
 Sched sched;
 Guard guard;

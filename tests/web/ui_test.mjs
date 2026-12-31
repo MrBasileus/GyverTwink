@@ -151,7 +151,7 @@ function udpSend(bytes) {
   });
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 const page = await ctx.newPage();
 const jsErrors = [];
@@ -189,8 +189,20 @@ try {
 
   await setRange('#bright', 180);
   check(await stateIs('bright', 180), 'ползунок яркости -> прошивка (180)');
-  check((await page.textContent('#bright-val')) === '180', 'значение яркости рядом с ползунком');
+  check((await page.inputValue('#bright-val')) === '180', 'значение яркости рядом с ползунком');
 
+  check(await page.locator('input.exact').count()===13,'числовой ввод для всех ползунков');
+  await page.fill('#bright-val','127');
+  await page.waitForTimeout(2100);
+  check(await page.inputValue('#bright-val')==='127' && state.bright===180,'опрос не сбил ввод и промежуточные цифры не отправлены');
+  await page.press('#bright-val','Enter');
+  check(await stateIs('bright',127) && await page.inputValue('#bright')==='127','точная яркость');
+  await page.fill('#bright-val','256');
+  await page.press('#bright-val','Tab');
+  check(await page.inputValue('#bright-val')==='127' && state.bright===127,'отклонён выход за диапазон');
+  await page.fill('#period-val','13');
+  await page.press('#period-val','Enter');
+  check(await stateIs('period',13),'период больше 10 минут');
   await page.check('#auto');
   check(await stateIs('auto', 1), 'автосмена включена');
   await page.check('#rnd');
@@ -236,11 +248,95 @@ try {
   await udpSend([2, 2, 33]);   // яркость 33
   check(await until(async () => (await page.$eval('#bright', (e) => e.value)) === '33', 5000), 'страница подхватила яркость, заданную по UDP');
 
+  page.once('dialog', d=>d.accept());
+  await page.click('#resetSettings');
+  check(await stateIs('bright',100) && state.maxMa===2500 && state.ledAm===120 && !state.auto && !state.offOn,'сброс управления сохраняет параметры ленты');
   console.log('вкладка «Эффекты»');
   await page.click('[data-tab=effects]');
   check(await page.isVisible('#effList'), 'вкладка открылась');
-  check((await page.$$('#effList button')).length === 29, '29 эффектов в списке (22 палитры, 6 новых и Огонь v2)');
+  check((await page.$$('#effList button')).length === 50, '50 эффектов с палитрами');
   check(await page.isHidden('#effEditor'), 'редактор скрыт, пока эффект не выбран');
+  const favCount = () => page.locator('#effList button.fav').count();
+  check(await favCount()===29 && await fitsScreen(), 'исходное избранное и ширина экрана');
+  await page.locator('#effList summary').first().click();
+  await page.locator('#tab-effects .card').first().screenshot({path:'/tmp/gt19-favorites.png'});
+  await page.locator('#effList summary').first().click();
+  for (let n=48;n<=49;n++) {
+    const group = page.locator('#effList summary').nth(n-48);
+    await group.click();
+    await page.click('#eff-'+n);
+    check(await stateIs('curEff',n) && await until(async()=>await page.isVisible('#stops input') && (await page.textContent('#effName')).startsWith(n+'.')), 'пользовательский '+n);
+    await setRange('#effScale',n+60);
+    check(await stateIs('scale',n+60),'свой масштаб '+n);
+    await group.click();
+  }
+  page.once('dialog',d=>d.accept());
+  await page.click('#favAll');
+  check(await until(async()=>await favCount()===50 && await page.isChecked('#effFav')), 'все варианты в избранном');
+  page.once('dialog',d=>d.dismiss());
+  await page.click('#favClear');
+  check(await favCount()===50,'отмена очистки');
+  page.once('dialog',d=>d.accept());
+  await page.click('#favClear');
+  check(await until(async()=>await favCount()===0 && !await page.isChecked('#effFav')), 'очистка избранного');
+  await page.check('#effFav');
+  check(await until(async()=>await favCount()===1 && await page.locator('#eff-49.fav').count()===1), 'подсветка пользовательского шума');
+  await page.click('#eff-25');
+  check(await stateIs('curEff',25),'выбор дыхания');
+  await page.fill('#effSpeed-val','128');
+  await page.press('#effSpeed-val','Tab');
+  check(await stateIs('speed',128),'ввод скорости по потере фокуса');
+  await page.fill('#effSpeed-val','14');
+  await page.press('#effSpeed-val','Escape');
+  check(await page.inputValue('#effSpeed-val')==='128' && state.speed===128,'отмена ввода');
+  await setRange('#effScale',197);
+  check(await stateIs('scale',197),'изменён масштаб дыхания');
+  page.once('dialog',d=>d.accept());
+  await page.click('#styleReset');
+  check(await stateIs('scale',10) && await until(async()=>await page.inputValue('#effScale')==='10'),'сброс дыхания');
+  await page.locator('#effList summary').first().click();
+  await page.click('#eff-48');
+  check(await stateIs('scale',108),'сброс дыхания не меняет пользовательский градиент');
+  page.once('dialog',d=>d.dismiss());
+  await page.click('#resetEffects');
+  check(await page.inputValue('#effScale')==='108','отмена сброса');
+  page.once('dialog',d=>d.accept());
+  await page.click('#resetEffects');
+  check(await stateIs('scale',50) && await until(async()=>await page.inputValue('#effScale')==='50'),'общий сброс эффектов');
+  await page.locator('#effList summary').first().click();
+  check(await favCount()===29,'сброс всех эффектов обновил подсветку');
+  for (let n=38;n<48;n++) {
+    await page.click('#eff-'+n);
+    check(await until(async()=>state.curEff===n && await page.isVisible('#preset') &&
+      (await page.textContent('#effName')).startsWith(n+'.') &&
+      (await page.textContent('#param2Label')).length>0), 'редактор эффекта '+n);
+  }
+  await page.click('#eff-37');
+  check(await stateIs('curEff', 37), 'выбор капель');
+  const readStyle = async n => (await fetch(base+'/api/effect?n='+n)).json();
+  await page.selectOption('#preset','12');
+  check(await until(async()=> (await readStyle(37)).preset===12),'ручные цвета капель');
+  await page.click('#addStop');
+  check(await until(async()=> (await readStyle(37)).palette.length===24),'добавление четвёртого цвета');
+  await page.$eval('#stops input',el=>{
+    el.value='#12abcd';
+    el.dispatchEvent(new Event('input'));
+    el.dispatchEvent(new Event('change'));
+  });
+  check(await until(async()=> (await readStyle(37)).palette.startsWith('12abcd')),'выбор цвета');
+  await page.click('#stops > div:first-child button:nth-of-type(2)');
+  check(await until(async()=> (await readStyle(37)).palette.slice(6,12)==='12abcd'),'перемещение точки');
+  await page.click('#stops > div:first-child button:last-child');
+  check(await until(async()=> (await readStyle(37)).palette.startsWith('12abcd')),'удаление точки');
+  await setRange('#param1',203);
+  check(await until(async()=> (await readStyle(37)).param1===203),'толщина колец');
+  check(await fitsScreen(),'ручной редактор помещается на телефоне');
+  await page.selectOption('#preset','3');
+  check(await until(async()=> (await readStyle(37)).preset===3),'выбор встроенной палитры');
+  await page.selectOption('#preset','12');
+  check(await until(async()=> (await readStyle(37)).palette.startsWith('12abcd') && await page.isVisible('#stops input')),'ручные цвета сохранились');
+  await page.screenshot({path:'/tmp/gt16-editor.png',fullPage:true});
+  await page.click('#effList summary');
   await page.click('#eff-7');
   check(await stateIs('curEff', 7), 'выбор эффекта делает его текущим');
   check(await stateIs('force', 0), 'временного показа нет');
@@ -259,7 +355,7 @@ try {
   check(await until(async () => (await page.$eval('#effScale', (e) => e.value)) === '77'), 'настройки эффекта 7 сохранились');
 
   console.log('новые эффекты');
-  check((await page.textContent('#effHint')) === '', 'у обычного эффекта подсказки нет');
+  check((await page.textContent('#effHint')).includes('128'), 'у градиента есть подсказка о направлении');
   await page.click('#eff-24');   // огонь
   check(await stateIs('curEff', 24), 'новый эффект становится текущим');
   check(await until(async () => (await page.textContent('#effName')).startsWith('24.')), 'в редакторе название нового эффекта');
@@ -347,6 +443,9 @@ try {
   check(await page.isHidden('#sceneEmpty'), 'подсказка скрыта');
   check((await page.$eval('#sceneName', (e) => e.value)) === '', 'поле названия очищено');
 
+  await page.click('[data-tab=effects]');
+  await page.selectOption('#preset','6');
+  check(await until(async()=> (await readStyle(24)).preset===6),'меняем палитру после записи сцены');
   await page.click('[data-tab=control]');
   await setRange('#bright', 20);
   check(await stateIs('bright', 20), 'яркость изменена на 20');
@@ -354,6 +453,7 @@ try {
   await page.click('#sceneList [data-act=load]');
   check(await stateIs('bright', 140), 'применение сцены вернуло яркость 140');
   check(await stateIs('period', 4), 'и период смены 4');
+  check(await until(async()=> (await readStyle(24)).preset===0 && await page.inputValue('#preset')==='0'),'после сцены редактор показывает восстановленную палитру');
   await page.click('[data-tab=control]');
   check(await until(async () => (await page.$eval('#bright', (e) => e.value)) === '140'), 'вкладка «Управление» показывает значения сцены');
 
@@ -470,6 +570,7 @@ try {
   check(await until(async () => (await getSched()).onT === 0), 'снова включение по времени');
   check(await page.isVisible('#sOnTime') && (await page.$eval('#sOnTime', (e) => e.value)) !== '', 'у поля времени есть значение по умолчанию');
   // срабатывание по часам гирлянды: ставим время за несколько секунд до события и ждём
+  await sleep(600);   // завершить отложенный change (500 мс) перед прямой настройкой через API
   check((await form('/api/schedule', { en: 1, tz: 0, days: 127, onT: 0, onV: 1080, offT: 0, offV: 1380 })).status === 200, 'подготовка: включение 18:00, выключение 23:00 (UTC)');
   await form('/api/set', { power: 0 });
   check(await stateIs('power', 0), 'подготовка: гирлянда выключена');

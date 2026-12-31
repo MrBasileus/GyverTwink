@@ -2,12 +2,16 @@
 #                      make -C tests stand  (стенд протокола: Python-клиент против настоящего кода прошивки)
 CXX ?= g++
 CXXFLAGS = -std=c++17 -g -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=undefined
-DEPS = host_stubs.h host_env.h $(wildcard ../firmware/GyverTwink_v1.2/*.ino) ../firmware/GyverTwink_v1.2/types.h ../firmware/GyverTwink_v1.2/Timer.h ../firmware/GyverTwink_v1.2/web_page.h
+DEPS = ../firmware/GyverTwink_v1.2/evening_fx.h ../firmware/GyverTwink_v1.2/fx_style.h ../firmware/GyverTwink_v1.2/window_fx.h host_stubs.h host_env.h $(wildcard ../firmware/GyverTwink_v1.2/*.ino) ../firmware/GyverTwink_v1.2/types.h ../firmware/GyverTwink_v1.2/Timer.h ../firmware/GyverTwink_v1.2/web_page.h
 
 test: test_firmware
 	@if grep -n 'strip->showLeds' $(filter-out ../firmware/GyverTwink_v1.2/colorder.ino,$(wildcard ../firmware/GyverTwink_v1.2/*.ino)); then \
 	  echo 'ОШИБКА: кадр на ленту выводит ledsShow() (colorder.ino), прямой вызов strip->showLeds обходит порядок цветов'; exit 1; fi
 	./test_firmware
+
+# PlatformIO временно создаёт *.ino.cpp рядом со скетчем. Запрещаем
+# неявное правило Make, которое пытается собрать из него бинарник поверх *.ino.
+$(filter %.ino,$(DEPS)): ;
 
 stand: gt_host
 	python3 protocol_stand.py ./gt_host

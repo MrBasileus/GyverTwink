@@ -39,11 +39,11 @@
     </div>
     <div class="card">
       <h2>Яркость и эффекты</h2>
-      <div class="row"><label for="bright">Яркость</label><input id="bright" type="range" min="0" max="255"><span class="val" id="bright-val"></span></div>
+      <div class="row"><label for="bright">Яркость</label><input id="bright" type="range" min="0" max="255"><input class="exact" id="bright-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
       <div class="row"><label>Сейчас: <span id="cur"></span></label><button id="next" class="btn secondary">Следующий</button></div>
       <div class="row"><label for="auto">Автосмена эффектов</label><input id="auto" type="checkbox"></div>
       <div class="row"><label for="rnd">Случайный порядок</label><input id="rnd" type="checkbox"></div>
-      <div class="row"><label for="period">Период смены, мин</label><input id="period" type="range" min="1" max="10"><span class="val" id="period-val"></span></div>
+      <div class="row"><label for="period">Период смены, мин</label><input id="period" type="range" min="1" max="10"><input class="exact" id="period-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
     </div>
     <div class="card">
       <h2>Таймер выключения</h2>
@@ -62,34 +62,64 @@
         </select></div>
       <p class="hint">Если цвета перепутаны (например, красный верный, а зелёный и синий поменялись местами), выбери другой порядок. Проверка: на вкладке «Эффекты» включи «Огонь v2», выбери уровень 6 и по очереди двигай ползунки красного, зелёного и синего: каждый должен давать свой цвет. У многих 12-вольтовых лент порядок BRG. Настройка относится к ленте и в сцены не входит.</p>
     </div>
+    <div class="card">
+      <h2>Сброс настроек</h2>
+      <p class="hint">Яркость 100 из 255, автосмена и таймер выключены. Настройки ленты, расписание и сцены сохранятся.</p>
+      <button class="btn secondary" id="resetSettings">Сбросить настройки управления</button>
+    </div>
   </section>
 
   <section class="tab" id="tab-effects" role="tabpanel">
     <div class="card">
-      <h2>Эффект</h2>
+      <h2>Эффекты</h2>
+      <div id="favTools">
+        <button class="btn secondary" id="favAll">Всё в избранное</button>
+        <button class="btn secondary" id="favClear">Очистить избранное</button>
+      </div>
+      <p class="hint" id="favCount" aria-live="polite"></p>
       <ul id="effList"></ul>
     </div>
     <div class="card" id="effEditor" hidden>
       <h2 id="effName"></h2>
       <div class="row"><label for="effFav">В избранном (участвует в автосмене)</label><input id="effFav" type="checkbox"></div>
-      <div class="row"><label for="effScale">Масштаб</label><input id="effScale" type="range" min="0" max="255"><span class="val" id="effScale-val"></span></div>
-      <div class="row"><label for="effSpeed">Скорость</label><input id="effSpeed" type="range" min="0" max="255"><span class="val" id="effSpeed-val"></span></div>
+      <div class="row"><label for="effScale">Масштаб</label><input id="effScale" type="range" min="0" max="255"><input class="exact" id="effScale-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
+      <div class="row"><label for="effSpeed">Скорость</label><input id="effSpeed" type="range" min="0" max="255"><input class="exact" id="effSpeed-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
+      <div id="styleBox" hidden>
+        <div class="row" id="param1Row"><label id="param1Label" for="param1"></label><input id="param1" type="range" min="0" max="255"><input class="exact" id="param1-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
+        <div class="row" id="param2Row"><label id="param2Label" for="param2"></label><input id="param2" type="range" min="0" max="255"><input class="exact" id="param2-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
+        <div class="row"><label for="preset">Цвета</label><select id="preset"></select></div>
+        <div class="fire-bar" id="paletteBar"></div>
+        <div class="row" id="smoothRow"><label id="smoothLabel" for="smooth">Плавность</label><input id="smooth" type="range" min="0" max="255"><input class="exact" id="smooth-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
+        <button class="btn secondary" id="paletteCopy">Взять за основу</button>
+        <div id="paletteManual" hidden>
+          <p class="hint">Нажмите на цвет для замены. Стрелки меняют порядок. Можно выбрать от 2 до 8 цветов.</p>
+          <div id="stops"></div>
+          <button class="btn secondary" id="addStop">＋ Добавить цвет</button>
+        </div>
+        <p class="hint">Свой набор цветов останется в памяти при смене палитры. Чтобы сохранить несколько вариантов, используйте сцены.</p>
+      </div>
       <div id="fire2Box" hidden>
-        <div class="row"><label for="effShape">Колпак</label><input id="effShape" type="range" min="0" max="255"><span class="val" id="effShape-val"></span></div>
-        <div class="row"><label for="effSparks">Искры</label><input id="effSparks" type="range" min="0" max="255"><span class="val" id="effSparks-val"></span></div>
-        <div class="row"><label for="effFlicker">Трепет</label><input id="effFlicker" type="range" min="0" max="255"><span class="val" id="effFlicker-val"></span></div>
+        <div class="row"><label for="effShape">Колпак</label><input id="effShape" type="range" min="0" max="255"><input class="exact" id="effShape-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
+        <div class="row"><label for="effSparks">Искры</label><input id="effSparks" type="range" min="0" max="255"><input class="exact" id="effSparks-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
+        <div class="row"><label for="effFlicker">Трепет</label><input id="effFlicker" type="range" min="0" max="255"><input class="exact" id="effFlicker-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
         <h3>Цвета пламени</h3>
         <p class="hint">Шесть уровней жара от самого холодного (1, внизу шкалы, обычно чёрный) до самого горячего (6). Между уровнями цвет плавно переходит. Выбери уровень и двигай ползунки: гирлянда показывает результат сразу.</p>
         <div id="fire2Bar" class="fire-bar"></div>
         <div id="fire2Levels" class="fire-levels"></div>
         <p class="hint" id="fire2LevelName"></p>
-        <div class="row"><label for="effR">Красный</label><input id="effR" type="range" min="0" max="255"><span class="val" id="effR-val"></span></div>
-        <div class="row"><label for="effG">Зелёный</label><input id="effG" type="range" min="0" max="255"><span class="val" id="effG-val"></span></div>
-        <div class="row"><label for="effB">Синий</label><input id="effB" type="range" min="0" max="255"><span class="val" id="effB-val"></span></div>
+        <div class="row"><label for="effR">Красный</label><input id="effR" type="range" min="0" max="255"><input class="exact" id="effR-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
+        <div class="row"><label for="effG">Зелёный</label><input id="effG" type="range" min="0" max="255"><input class="exact" id="effG-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
+        <div class="row"><label for="effB">Синий</label><input id="effB" type="range" min="0" max="255"><input class="exact" id="effB-val" type="number" inputmode="numeric" step="1" enterkeyhint="done"></div>
         <div class="row"><button id="fire2Reset" type="button" class="btn secondary">Сбросить цвета</button></div>
       </div>
+      <button class="btn secondary" id="styleReset">Сбросить этот эффект</button>
       <p class="hint" id="effHint"></p>
       <p class="hint">Выбранный эффект сразу становится текущим (видно в «Сейчас» на вкладке «Управление»). Автосмена, если включена, отсчитывает период заново.</p>
+    </div>
+    <div class="card">
+      <h2>Все эффекты</h2>
+      <p class="hint">Вернуть исходные параметры, палитры и избранное. Сохранённые сцены останутся.</p>
+      <button class="btn secondary" id="resetEffects">Сбросить все эффекты</button>
     </div>
   </section>
 
