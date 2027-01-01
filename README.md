@@ -8,7 +8,7 @@
 
 [![Два световых эффекта на модели гирлянды из 100 светодиодов](docs/gallery/cover.jpg)](GALLERY.md)
 
-[Галерея всех 54 режимов](GALLERY.md) · [Видео · 43 с](https://raw.githubusercontent.com/MrBasileus/GyverTwink/media/gyvertwink-54.mp4) · [Снимки интерфейса](GALLERY.md#интерфейс)
+[Галерея всех 54 режимов](GALLERY.md) · [Видео · 43 с](docs/gallery/gyvertwink-54.mp4) · [Снимки интерфейса](GALLERY.md#интерфейс)
 
 ## Первый запуск
 

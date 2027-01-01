@@ -34,9 +34,9 @@ python3 tools/window_preview.py /tmp/evening.mp4 --evening
 
 ## Галерея
 
-После `pio run -e d1_mini` выполните `python3 tools/gallery.py ../GyverTwink-54.mp4`. Нужны Linux, Node.js, g++, Pillow с WebP, Noto Sans, fontconfig и FFmpeg с libx264. Путь к исходникам FastLED 3.5.0 можно задать через `--fastled /путь/к/FastLED/src`.
+После `pio run -e d1_mini` выполните `python3 tools/gallery.py docs/gallery/gyvertwink-54.mp4`. Нужны Linux, Node.js, g++, Pillow с WebP, Noto Sans, fontconfig и FFmpeg с libx264. Путь к исходникам FastLED 3.5.0 можно задать через `--fastled /путь/к/FastLED/src`.
 
-Генератор запускает каждый режим в отдельном процессе на модели из 100 светодиодов. Он использует функции эффектов прошивки и палитры и шум FastLED. Девять анимаций записываются в `docs/gallery/`. Полный MP4 хранится в ветке `media`.
+Генератор запускает каждый режим в отдельном процессе на модели из 100 светодиодов. Он использует функции эффектов прошивки и палитры и шум FastLED. Девять анимаций и полный ролик записываются в `docs/gallery/`.
 
 ## Совместимость
 

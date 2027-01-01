@@ -1,6 +1,6 @@
 # 50 эффектов и 4 режима освещения
 
-[На главную](README.md) · [Видео · 43 с](https://raw.githubusercontent.com/MrBasileus/GyverTwink/media/gyvertwink-54.mp4) · [Настройки эффектов](EFFECTS.md) · [Интерфейс](#интерфейс)
+[На главную](README.md) · [Видео · 43 с](docs/gallery/gyvertwink-54.mp4) · [Настройки эффектов](EFFECTS.md) · [Интерфейс](#интерфейс)
 
 ## Градиент и шум
 
