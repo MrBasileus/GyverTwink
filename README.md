@@ -4,11 +4,7 @@
 
 Карту светодиодов можно создать по видео с телефона. В браузере доступны 50 эффектов, три оттенка белого, ночник, восемь сцен и расписание. Гирляндой также можно управлять через [Home Assistant](https://github.com/MrBasileus/GyverTwink-HA) и [Android](GUIDE.md#приложение).
 
-**[Скачать прошивку](https://github.com/MrBasileus/GyverTwink/releases)** · [Руководство](GUIDE.md) · [История изменений](CHANGELOG.md)
-
-[![Два световых эффекта на модели гирлянды из 100 светодиодов](docs/gallery/cover.jpg)](GALLERY.md)
-
-[Галерея всех 54 режимов](GALLERY.md) · [Видео · 43 с](docs/gallery/gyvertwink-54.mp4) · [Снимки интерфейса](GALLERY.md#интерфейс)
+**[Скачать прошивку](https://github.com/MrBasileus/GyverTwink/releases)** · [Руководство](GUIDE.md) · [История изменений](CHANGELOG.md) · [Галерея](GALLERY.md)
 
 ## Первый запуск
 
