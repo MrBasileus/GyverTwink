@@ -1,6 +1,6 @@
 # GyverTwink — сведения для работы с проектом
 
-Гирлянда на адресных светодиодах (WS2812) и ESP8266, управление по WiFi (UDP) из Android-приложения.
+Гирлянда на WS2812 и ESP8266 с управлением через браузер и Android-приложение.
 Главная особенность — автокалибровка по камере: для каждого светодиода сохраняются координаты x/y,
 эффекты строятся по геометрии, а не по номеру в ленте. Автор оригинала — AlexGyver, лицензия MIT.
 
@@ -12,10 +12,8 @@
 ## Структура
 | Путь | Что |
 |---|---|
-| `firmware/GyverTwink_v1.2/` | Прошивка ESP8266 (Arduino, несколько `.ino`-вкладок) |
-| `processing/GyverTwink/` | Исходники приложения (Processing; один код для ПК и Android, флаг `androidMode`) |
-| `processing/GyverTwink_android/` | **Сгенерирован** `python3 tools/make_android_sketch.py` из предыдущей папки (без Video/Capture, `androidMode = true`, режим Android): готовый скетч для сборки APK. Руками не править; изменил `processing/GyverTwink` - запусти скрипт и закоммить обе папки (CI сверяет `--check`) |
-| GitHub Releases | Собранное приложение (APK); APK в дереве репозитория нет (только значки и публичный ключ подписи в `android/`). Старое Processing-приложение (1.7) собирали вручную; новое (`app-v2.0.0` и далее) собирает workflow `Release Android app`; файлы прошивки (`firmware-d1_mini.bin`, `firmware-nodemcuv2.bin`) к релизам прикладывает `Release firmware` |
+| `firmware/GyverTwink/` | Прошивка ESP8266 (Arduino, несколько `.ino`-вкладок) |
+| GitHub Releases | Готовые BIN и APK |
 | `android/` | Новое приложение-оболочка (Kotlin, Gradle): `core` - чистая логика с тестами (`cd android && gradle :core:test`, работает без Android SDK), `app` - Activity с WebView (собирается только в CI, `ANDROID_HOME`). Интерфейс - страница гирлянды; нужное только приложению - через `window.GTApp` (`docs/ANDROID_APP.md`). Релиз - workflow `Release Android app` (по версии из `build.gradle.kts`), подпись публичным ключом `android/keystore/` |
 | `libraries/` | Скопированные библиотеки: EncButton 1.x, EEManager, SimplePortal (FastLED подтягивается PlatformIO из реестра, версия в `platformio.ini`) |
 | `platformio.ini`, `.github/workflows/build.yml` | Сборка и CI |
@@ -23,7 +21,7 @@
 | `web/`, `tools/gen_web.py` | Исходники веб-интерфейса (HTML/CSS/JS без зависимостей) и сборка в `web_page.h`; `web/calib.js` (калибровка по видео) и `web/hexmap.js` (схема «соты» из файла Hex Router Designer) - чистые функции с тестами в `web/test/` |
 
 ## Прошивка: карта файлов
-- `GyverTwink_v1.2.ino` — настройки (`LED_MAX=1000`, `EEPROM_SIZE`, пины), структуры EEPROM, `setup`/`loop`.
+- `GyverTwink.ino` — настройки (`LED_MAX=1000`, `EEPROM_SIZE`, пины), структуры EEPROM, `setup`/`loop`.
 - `parsing.ino` — разбор UDP (порт 8888), все команды протокола.
 - `effects.ino` — отрисовка: 11 палитр × 2 режима (градиент / шум Перлина) = 22 эффекта (`ACTIVE_PALETTES`) и 6 новых с номерами 22–27 (звёзды, бегущие огни, огонь, дыхание, волны по высоте / от центра; `EXT_EFFECTS`). и «Огонь v2» под номером 28 (`FIRE2_EFF`, четыре параметра формы в блоке `fire2`, последний блок EEPROM). Всего `EFFECT_COUNT`. Настройки эффекта по номеру — `effAt(n)` (types.h): у 0–21 это `effs[]`, у 22–27 `effsX[]`, у 28 `fire2.e`; не обращайся к `effs[n]` напрямую.
 - `switcher.ino` — смена эффектов (по кругу / случайно, только «избранные»).
@@ -54,7 +52,7 @@ CI (GitHub Actions) собирает все три окружения на PR и
 - **Типы (struct) в сигнатурах функций `.ino` объявляй только в `types.h`**: Arduino/PlatformIO вставляет прототипы функций в начало скетча, до вкладок, и тип из другой вкладки там неизвестен (ошибка `'X' does not name a type`). Хост-тесты этого не воспроизводят - ловит только сборка в CI.
 - Структуры EEPROM лежат в `firmware/.../types.h` (его же используют тесты). Новый код протокола — вместе с тестом в `tests/test_firmware.cpp`.
 - Любой POST веб-API требует заголовок `X-Requested-With: GyverTwink`, значения проверяются строго (`400`, ничего не применяется). Изменил `web/` — запусти `python3 tools/gen_web.py` и закоммить `web_page.h`.
-- Менять протокол можно только вместе с приложением (`processing/.../parsing.pde`, `UI.pde`) и `docs/UDP_protocol.txt`.
+- При изменении UDP проверяй обнаружение в Android, совместимость со старыми клиентами и обновляй `docs/UDP_protocol.txt`.
 - Координаты хранятся как `byte` (сетка 256×256); `mm.h` может быть 0.
 - `delay(myIP[3]*2)` в ответе на поиск — намеренная задержка против одновременных ответов.
 - Вывод на WS2812 блокирует прерывания (~30 мкс/светодиод): тяжёлые операции рядом с `show` учитывать.

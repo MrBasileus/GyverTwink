@@ -56,7 +56,7 @@ jobs:
           TAG: ${{ inputs.tag }}
           TITLE: ${{ inputs.title }}
         run: |
-          ver=$(grep -oP '#define FW_VERSION "\K[^"]+' firmware/GyverTwink_v1.2/GyverTwink_v1.2.ino)
+          ver=$(grep -oP '#define FW_VERSION "\K[^"]+' firmware/GyverTwink/GyverTwink.ino)
           short=$(git rev-parse --short HEAD)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/firmware-d1_mini.bin dist/firmware-nodemcuv2.bin dist/SHA256SUMS --clobber

@@ -5,8 +5,8 @@ import subprocess
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-src = root / 'firmware/GyverTwink_v1.2'
-main = (src / 'GyverTwink_v1.2.ino').read_text()
+src = root / 'firmware/GyverTwink'
+main = (src / 'GyverTwink.ino').read_text()
 build = Path(os.environ.get('PLATFORMIO_BUILD_DIR', root / '.pio/build'))
 elf = build / 'd1_mini/firmware.elf'
 symbols = subprocess.check_output(['nm', '-S', '-C', elf], text=True)

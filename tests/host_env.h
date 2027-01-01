@@ -1,4 +1,4 @@
-// Общая среда хост-сборки прошивки: заглушки, глобальные объекты (как в GyverTwink_v1.2.ino) и сами .ino.
+// Общая среда хост-сборки прошивки: заглушки, глобальные объекты (как в GyverTwink.ino) и сами .ino.
 // Используется юнит-тестами (test_firmware.cpp) и хост-сервером для стенда протокола (host_server.cpp).
 #pragma once
 #include "host_stubs.h"
@@ -18,11 +18,11 @@ inline bool& fakeNtpOn() { static bool n = false; return n; }
 #define GT_SET_TIME(s) (fakeEpoch() = (s))
 #define GT_NTP_BEGIN() (fakeNtpOn() = true)
 
-#include "../firmware/GyverTwink_v1.2/Timer.h"
-#include "../firmware/GyverTwink_v1.2/web_page.h"
-#include "../firmware/GyverTwink_v1.2/types.h"
+#include "../firmware/GyverTwink/Timer.h"
+#include "../firmware/GyverTwink/web_page.h"
+#include "../firmware/GyverTwink/types.h"
 
-// ---- глобальные объекты, как в GyverTwink_v1.2.ino ----
+// ---- глобальные объекты, как в GyverTwink.ino ----
 WiFiUDP udp;
 CRGB leds[LED_MAX];
 CLEDController stripObj;
@@ -64,19 +64,19 @@ byte curEff = 0;
 byte forceEff = 0;
 
 // ---- тестируемый код ----
-#include "../firmware/GyverTwink_v1.2/colorder.ino"
-#include "../firmware/GyverTwink_v1.2/power.ino"
-#include "../firmware/GyverTwink_v1.2/switcher.ino"
-#include "../firmware/GyverTwink_v1.2/settings.ino"
-#include "../firmware/GyverTwink_v1.2/coords.ino"
-#include "../firmware/GyverTwink_v1.2/scenes.ino"
-#include "../firmware/GyverTwink_v1.2/schedule.ino"
-#include "../firmware/GyverTwink_v1.2/guard.ino"
-#include "../firmware/GyverTwink_v1.2/vcalib.ino"
-#include "../firmware/GyverTwink_v1.2/faders.ino"
-#include "../firmware/GyverTwink_v1.2/ota.ino"
-#include "../firmware/GyverTwink_v1.2/button.ino"
-#include "../firmware/GyverTwink_v1.2/effects.ino"
-#include "../firmware/GyverTwink_v1.2/parsing.ino"
-#include "../firmware/GyverTwink_v1.2/web.ino"
+#include "../firmware/GyverTwink/colorder.ino"
+#include "../firmware/GyverTwink/power.ino"
+#include "../firmware/GyverTwink/switcher.ino"
+#include "../firmware/GyverTwink/settings.ino"
+#include "../firmware/GyverTwink/coords.ino"
+#include "../firmware/GyverTwink/scenes.ino"
+#include "../firmware/GyverTwink/schedule.ino"
+#include "../firmware/GyverTwink/guard.ino"
+#include "../firmware/GyverTwink/vcalib.ino"
+#include "../firmware/GyverTwink/faders.ino"
+#include "../firmware/GyverTwink/ota.ino"
+#include "../firmware/GyverTwink/button.ino"
+#include "../firmware/GyverTwink/effects.ino"
+#include "../firmware/GyverTwink/parsing.ino"
+#include "../firmware/GyverTwink/web.ino"
 

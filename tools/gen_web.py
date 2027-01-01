@@ -13,7 +13,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
-OUT = os.path.join(ROOT, "firmware", "GyverTwink_v1.2", "web_page.h")
+OUT = os.path.join(ROOT, "firmware", "GyverTwink", "web_page.h")
 
 # какие файлы подставляются в index.html: маркер -> имя файла
 INLINE = {"/*@style.css*/": "style.css", "//@calib.js": "calib.js", "//@hexmap.js": "hexmap.js", "//@app.js": "app.js"}
