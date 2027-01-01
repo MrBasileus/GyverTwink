@@ -6,6 +6,12 @@
 
 [Скачать прошивку](https://github.com/MrBasileus/GyverTwink/releases) · [Руководство](GUIDE.md) · [Эффекты и палитры](EFFECTS.md) · [История изменений](CHANGELOG.md)
 
+[![Северное сияние и Космическая туманность на модели гирлянды](docs/gallery/cover.jpg)](GALLERY.md)
+
+**[Видео · 19 эффектов, 48 с](https://raw.githubusercontent.com/MrBasileus/GyverTwink/media/effects-1.11.1-aurora.mp4)** · [Анимации](GALLERY.md) · [Снимки интерфейса](GALLERY.md#интерфейс)
+
+На превью показана модель из 100 светодиодов. Зелёно-розовая палитра «Северного сияния» доступна в исходниках 1.11.1-aurora. В релизе 1.11-light цвета другие.
+
 ## Первый запуск
 
 | Плата | Файл из релиза |

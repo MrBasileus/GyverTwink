@@ -31,3 +31,14 @@ python3 tools/window_preview.py /tmp/window.mp4
 python3 tools/window_preview.py /tmp/studio.mp4 --studio
 python3 tools/window_preview.py /tmp/evening.mp4 --evening
 ```
+
+## Галерея
+
+Запустите `python3 tools/gallery.py ../GyverTwink-effects.mp4` из корня проекта. Понадобятся зависимости для видеопревью, шрифт Noto Sans и поддержка WebP в Pillow. Генератор записывает обложку и короткие анимации в `docs/gallery/`. Полный MP4 хранится в отдельной ветке `media`. При замене ролика обновите ссылки в README.md и GALLERY.md.
+
+## Совместимость
+
+- Объявляйте типы из сигнатур функций скетча в `types.h`, чтобы они были доступны прототипам Arduino. При изменениях формата EEPROM и сцен запускайте `python3 tests/check_layout.py` и проверяйте чтение старых сцен.
+- После изменения страницы обновите `web_page.h` и проверьте его командой `python3 tools/gen_web.py --check`. Правила запросов описаны в [HTTP API](docs/WEB_API.md).
+- При изменениях UDP проверяйте поиск в Android и повторы команд через `make -C tests stand`. Задержка ответа на поиск зависит от адреса платы, чтобы несколько контроллеров не отвечали одновременно.
+- В локальных копиях EEManager и SimplePortal изменены адресация памяти и настройка пароля точки доступа. При обновлении библиотек сохраните эти изменения.
